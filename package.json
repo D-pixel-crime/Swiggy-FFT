@@ -11,8 +11,12 @@
     "typecheck": "next typegen && tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:migrate:status": "tsx scripts/migrate.ts --status",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:reset:demo": "tsx scripts/reset-demo.ts",
+    "db:counts": "tsx scripts/verify-counts.ts",
     "db:check": "tsx scripts/check-db.ts",
-    "test": "tsx --test scripts/foundation.test.ts"
+    "test": "tsx --test scripts/foundation.test.ts scripts/demo-seed-data.test.ts",
+    "test:db": "tsx --test scripts/db-schema.test.ts"
   },
   "dependencies": {
     "lucide-react": "^1.94.0",

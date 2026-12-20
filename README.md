@@ -1,8 +1,8 @@
-# Swiggy Mess Mode (Foundation Stage)
+# Swiggy Mess Mode (Foundation + Database Schema Stage)
 
-Competition-demo prototype shell built with **Next.js App Router**, **TypeScript**, **Tailwind CSS v4**, and **PostgreSQL (`pg`)** using plain SQL migrations (no ORM).
+Competition-demo prototype built with **Next.js App Router**, **TypeScript**, **Tailwind CSS v4**, and **PostgreSQL (`pg`)** using plain SQL migrations (no ORM).
 
-> **Scope notice:** This repository is currently at the **project foundation stage only**. Product workflows (Menu Sync, Skip Pact, Swiggy MCP OAuth, checkout, batch logic, dashboards, and seed data) are intentionally not implemented yet.
+> **Scope notice:** Product workflows and UI screens (Menu Sync upload, Mess Pulse UI, Student Skip Pact UI, Swiggy MCP OAuth, restaurant discovery, forecasting, batch simulation UI, and warden dashboard) are intentionally not implemented yet. This stage completes the **domain schema, ordered migrations, deterministic demo seed data, safe demo reset command, and verification tests**.
 
 ---
 
@@ -17,7 +17,9 @@ lib/
   integrations/       Placeholder for future external integration adapters
   validators/         Zod environment and input validation schemas
 migrations/           Ordered plain SQL migration files
-scripts/              CLI utilities (migration runner, DB check, foundation tests)
+  0001_init_schema_migrations.sql
+  0002_domain_schema.sql
+scripts/              CLI utilities (migration runner, seed/reset, count verification, tests)
 ```
 
 ---
@@ -36,7 +38,7 @@ scripts/              CLI utilities (migration runner, DB check, foundation test
    cp .env.example .env
    ```
 
-3. Set `DATABASE_URL` in `.env` to your local or hosted PostgreSQL connection string (for hosted providers, include `?sslmode=verify-full` or `?sslmode=require` as recommended by your provider). Never commit `.env`.
+3. Set `DATABASE_URL` in `.env` to your local or hosted PostgreSQL connection string (for hosted providers, include `?sslmode=verify-full` or `?sslmode=require` as recommended by your provider). `.env` is the canonical local environment file—never commit `.env` or print its credentials.
 
 Optional variables documented in `.env.example`:
 - `DATABASE_SSL` (`true` | `false` | `require` | `disable`)
@@ -46,9 +48,23 @@ Optional variables documented in `.env.example`:
 
 ---
 
-## Database Migrations & Health Check
+## Database Migrations
 
-Check migration status (does not modify the database):
+Ordered plain SQL migrations live in `migrations/` and are tracked in `schema_migrations` with SHA-256 checksums:
+
+- `0001_init_schema_migrations.sql` — Creates `schema_migrations` (applied).
+- `0002_domain_schema.sql` — Creates the 9 core domain tables with UUID primary keys, `updated_at` triggers, strict CHECK/UNIQUE/composite FK constraints, provenance tracking (`swiggy_mcp` vs `demo_fixture`), and OTP hash-only enforcement:
+  - `demo_profiles`
+  - `mess_menus`
+  - `mess_menu_items`
+  - `mess_pulse_ratings`
+  - `skip_pacts` (one per `(user_id, meal_date, meal_type)`, canonical slots `'19:45'` / `'20:30'`)
+  - `food_intents` (one per `skip_pact_id`, positive quantities, provenance preserved)
+  - `batch_runs`
+  - `batch_members` (one per `(batch_id, user_id)`, composite FKs to owner & intent, `otp_hash` only)
+  - `mcp_call_logs` (append-only)
+
+Check migration status (read-only):
 
 ```bash
 npm run db:migrate:status
@@ -78,14 +94,52 @@ curl -i http://localhost:3000/api/health
 
 ---
 
-## Seed Command (Planned)
+## Demo Seed Data & Verification
 
-Seed scripts are not implemented at the foundation stage. Once domain tables exist, seeding will be exposed as:
+The seed dataset is **synthetic**, **deterministic**, and tagged with `dataset_tag = 'demo_seed_v1'` so repeated runs are safe and non-demo records are never overwritten. All seeded food selections and MCP log entries are explicitly marked `data_source = 'demo_fixture'` (not live Swiggy MCP results).
+
+Run the idempotent seed script:
 
 ```bash
-# Not yet available at foundation stage
 npm run db:seed
 ```
+
+Expected demo counts:
+
+| Table | Demo Rows | Notes |
+| --- | ---: | --- |
+| `demo_profiles` | 34 | 33 students (11 each in blocks A, B, C) + 1 warden |
+| `mess_menus` | 1 | Campus-wide weekly menu (`2026-12-21` to `2026-12-27`) |
+| `mess_menu_items` | 63 | 7 days × 3 meals × 3 Indian hostel dishes |
+| `mess_pulse_ratings` | 61 | Includes low-rated dinner dishes to demonstrate skip triggers |
+| `skip_pacts` | 12 | Distributed across blocks A/B/C and `19:45` / `20:30` slots (includes 1 cancelled) |
+| `food_intents` | 11 | All `demo_fixture` with synthetic restaurant/item IDs |
+| `batch_runs` | 3 | `ready`, `forming`, and `completed` sample batches |
+| `batch_members` | 8 | Linked to matching profiles, Skip Pacts, and food intents (`scrypt` OTP hashes or `NULL`) |
+| `mcp_call_logs` | 4 | Synthetic `demo_fixture` activity logs |
+
+Verify exact table counts (total vs `demo_seed_v1`):
+
+```bash
+npm run db:counts
+```
+
+---
+
+## Safe Demo Reset
+
+A non-default demo-only reset script is provided. It refuses to run without an explicit confirmation token and deletes **only** demo-owned records inside a single transaction (never truncating tables):
+
+```bash
+npm run db:reset:demo -- --confirm RESET_DEMO_SEED_V1
+```
+
+Alternatively, pass `CONFIRM_DEMO_RESET=RESET_DEMO_SEED_V1`.
+
+**Ownership & preflight safety rules:**
+- **Demo-owned records** are rows tagged `dataset_tag = 'demo_seed_v1'` plus untagged child rows whose parent carries `demo_seed_v1` (`mess_menu_items` owned by `mess_menus`, and `batch_members` owned by `batch_runs`).
+- Before executing any `DELETE`, the reset script runs a **preflight dependency check** covering every foreign-key relationship (`ON DELETE CASCADE`, `ON DELETE SET NULL`, and `ON DELETE RESTRICT`), including non-demo `mess_pulse_ratings`, `food_intents`, `skip_pacts`, `mess_menus`, `batch_runs`, `mcp_call_logs`, and `batch_members` in non-demo batches.
+- If any non-demo record depends on a demo-owned entity, reset **aborts before deleting or modifying any rows** and reports each blocking dependency type, FK action, and row count. You must explicitly resolve those dependencies before retrying.
 
 ---
 
@@ -101,8 +155,13 @@ npm run lint
 # Generate Next.js route types and run TypeScript checking
 npm run typecheck
 
-# Run foundation unit tests (Node built-in test runner via tsx)
+# Run offline unit tests (foundation + seed invariants + reset safeguard)
 npm test
+
+# Run PostgreSQL schema/constraint/seed integration tests inside an isolated
+# temporary schema wrapped in a rolled-back transaction (uses TEST_DATABASE_URL
+# if set, otherwise DATABASE_URL; never mutates public tables)
+npm run test:db
 
 # Create a production build
 npm run build
