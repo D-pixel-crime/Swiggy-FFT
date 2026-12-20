@@ -42,7 +42,7 @@ export function AppShell({ environmentLabel, children }: AppShellProps) {
                 Mess Mode
               </span>
               <span className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-cream-400">
-                Prototype Shell
+                Menu Sync &amp; Pulse
               </span>
             </span>
           </Link>
@@ -140,10 +140,10 @@ export function AppShell({ environmentLabel, children }: AppShellProps) {
       <footer className="border-t border-cream-300/80 bg-cream-50/70">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-charcoal-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p className="font-medium text-charcoal-700">
-            Mess Mode &mdash; Foundation Stage Shell
+            Mess Mode &mdash; Menu Sync &amp; Mess Pulse
           </p>
           <p>
-            No product workflows or external credentials are configured in this build.
+            Skip Pact, warden analytics, and Swiggy MCP ordering are not enabled in this stage.
           </p>
         </div>
       </footer>

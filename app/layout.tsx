@@ -5,11 +5,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Mess Mode — Foundation Shell",
+    default: "Mess Mode — Menu Sync & Mess Pulse",
     template: "%s | Mess Mode",
   },
   description:
-    "Foundation prototype shell for Swiggy Mess Mode (demo environment).",
+    "Swiggy Mess Mode demo prototype: Menu Sync and Mess Pulse.",
 };
 
 export default function RootLayout({

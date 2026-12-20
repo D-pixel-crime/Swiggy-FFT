@@ -1,4 +1,9 @@
-export type WorkspaceKey = "overview" | "student" | "warden" | "mcp-activity";
+export type WorkspaceKey =
+  | "overview"
+  | "menu-sync"
+  | "student"
+  | "warden"
+  | "mcp-activity";
 
 export interface NavigationItem {
   key: WorkspaceKey;
@@ -13,28 +18,35 @@ export const PRIMARY_NAVIGATION: readonly NavigationItem[] = [
     key: "overview",
     label: "Overview",
     href: "/",
-    shortDescription: "Foundation shell, environment status, and workspace map.",
+    shortDescription: "Workspace status, database probe, and active Mess Mode flows.",
     statusLabel: "Ready",
   },
   {
+    key: "menu-sync",
+    label: "Menu Sync",
+    href: "/menu-sync",
+    shortDescription: "Upload, extract, review, save, and browse the weekly mess menu.",
+    statusLabel: "Active",
+  },
+  {
     key: "student",
-    label: "Student",
+    label: "Mess Pulse",
     href: "/student",
-    shortDescription: "Placeholder surface for future student meal preferences.",
-    statusLabel: "Placeholder",
+    shortDescription: "Inspect the selected meal, submit a 1–5 rating, and view sentiment.",
+    statusLabel: "Active",
   },
   {
     key: "warden",
     label: "Warden",
     href: "/warden",
-    shortDescription: "Placeholder surface for future mess schedule oversight.",
+    shortDescription: "Reserved placeholder for future mess oversight workflows.",
     statusLabel: "Placeholder",
   },
   {
     key: "mcp-activity",
     label: "MCP Activity",
     href: "/mcp-activity",
-    shortDescription: "Placeholder surface for future integration event logs.",
+    shortDescription: "Reserved placeholder for future integration event logs.",
     statusLabel: "Placeholder",
   },
 ] as const;
