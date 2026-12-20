@@ -17,6 +17,11 @@ import {
   getMealPulseFromClient,
   type MealPulseViewDTO,
 } from "@/lib/server/mess-pulse-service";
+import {
+  getSkipPactViewFromClient,
+  listAvailableDinnerDatesFromClient,
+  type SkipPactViewDTO,
+} from "@/lib/server/skip-pact-service";
 
 export const metadata: Metadata = {
   title: "Mess Pulse",
@@ -44,13 +49,16 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
   let activeStudent: DemoStudentProfile | null = null;
   let students: DemoStudentProfile[] = [];
   let availableDates: string[] = fallbackDates;
+  let availableDinnerDates: string[] = [];
   let databaseUnavailable = false;
+
+  const defaultDate = requestedDate ?? fallbackDates[0] ?? "2026-12-21";
 
   let initialPulse: MealPulseViewDTO = {
     menuId: null,
     menuTitle: null,
     weekStartDate: null,
-    mealDate: requestedDate ?? fallbackDates[0] ?? "2026-12-21",
+    mealDate: defaultDate,
     mealType: requestedMeal,
     dishes: [],
     studentRating: null,
@@ -69,13 +77,27 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
     },
   };
 
+  let initialSkipPact: SkipPactViewDTO = {
+    mealDate: defaultDate,
+    mealType: "dinner",
+    hasPublishedDinnerMenu: false,
+    pact: null,
+    commitmentSummary: {
+      mealDate: defaultDate,
+      mealType: "dinner",
+      totalCommitted: 0,
+      slots: [],
+    },
+  };
+
   if (isDatabaseConfigured()) {
     try {
       const pool = getPool();
-      const [student, allStudents, activeMenu] = await Promise.all([
+      const [student, allStudents, activeMenu, dinnerDates] = await Promise.all([
         resolveActiveDemoStudent(),
         listDemoStudents(),
         getActiveMenuFromClient(pool),
+        listAvailableDinnerDatesFromClient(pool),
       ]);
 
       activeStudent = student;
@@ -83,15 +105,25 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
       availableDates = activeMenu
         ? getWeekDates(activeMenu.weekStartDate)
         : fallbackDates;
+      availableDinnerDates = dinnerDates;
 
       const selectedDate =
         requestedDate ?? availableDates[0] ?? "2026-12-21";
 
-      initialPulse = await getMealPulseFromClient(pool, {
-        studentUserId: activeStudent?.id ?? null,
-        mealDate: selectedDate,
-        mealType: requestedMeal,
-      });
+      const [pulseView, skipPactView] = await Promise.all([
+        getMealPulseFromClient(pool, {
+          studentUserId: activeStudent?.id ?? null,
+          mealDate: selectedDate,
+          mealType: requestedMeal,
+        }),
+        getSkipPactViewFromClient(pool, {
+          studentUserId: activeStudent?.id ?? null,
+          mealDate: selectedDate,
+        }),
+      ]);
+
+      initialPulse = pulseView;
+      initialSkipPact = skipPactView;
     } catch {
       databaseUnavailable = true;
     }
@@ -104,7 +136,9 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
       initialStudent={activeStudent}
       students={students}
       availableDates={availableDates}
+      availableDinnerDates={availableDinnerDates}
       initialPulse={initialPulse}
+      initialSkipPact={initialSkipPact}
       databaseUnavailable={databaseUnavailable}
     />
   );

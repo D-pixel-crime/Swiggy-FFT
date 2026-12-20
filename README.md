@@ -1,8 +1,8 @@
-# Swiggy Mess Mode (Menu Sync & Mess Pulse Stage)
+# Swiggy Mess Mode (Menu Sync, Mess Pulse & Skip Pact Stage)
 
 Competition-demo prototype built with **Next.js App Router**, **TypeScript**, **Tailwind CSS v4**, and **PostgreSQL (`pg`)** using plain SQL migrations (no ORM).
 
-> **Scope notice:** This stage implements **Menu Sync** (`/menu-sync`) and **Mess Pulse** (`/student`) on top of the domain schema, ordered migrations, deterministic demo seed data, and safe demo reset tooling. **Swiggy MCP ordering, Skip Pact, restaurant discovery, forecasting, batch logistics, and Warden analytics have not yet been implemented.**
+> **Scope notice:** This stage implements **Menu Sync** (`/menu-sync`), **Mess Pulse** (`/student`), and **Dinner Skip Pact** (`/student`) on top of the domain schema, ordered migrations, deterministic demo seed data, and safe demo reset tooling. **Restaurant discovery, food intent creation, Swiggy OAuth/MCP ordering, batch assignment, rider simulation, final forecasting, and Warden analytics are still deferred.**
 
 ---
 
@@ -15,17 +15,18 @@ app/
     health/           Public app + PostgreSQL health endpoint
     menu-sync/        active, extract, and save Route Handlers
     mess-pulse/       Meal pulse read and rating upsert Route Handlers
+    skip-pacts/       Dinner Skip Pact read, upsert, and cancel Route Handlers
   menu-sync/          Menu Sync upload, extraction review, and active weekly menu UI
-  student/            Mess Pulse meal view, 1–5 rating form, and aggregate summary UI
+  student/            Mess Pulse meal view, 1–5 rating form, aggregate summary, and Dinner Skip Pact UI
   warden/             Placeholder shell route (not yet implemented)
   mcp-activity/       Placeholder shell route (not yet implemented)
-components/           Shared shell, diet badges, Menu Sync and Mess Pulse client UIs
+components/           Shared shell, diet badges, Menu Sync, Mess Pulse, and Skip Pact client UIs
 lib/
   db/                 Server-only PostgreSQL config, singleton pool, and health helper
   domain/             Pure domain constants, date helpers, and navigation definitions
   integrations/       Bundled demo sample menu and server-only menu extraction adapter
-  server/             Demo profile resolution, Menu Sync, and Mess Pulse DB services
-  validators/         Zod environment, image/menu, and Mess Pulse validation schemas
+  server/             Demo profile resolution, Menu Sync, Mess Pulse, and Skip Pact DB services
+  validators/         Zod environment, image/menu, Mess Pulse, and Skip Pact validation schemas
 migrations/           Ordered plain SQL migration files
   0001_init_schema_migrations.sql
   0002_domain_schema.sql
@@ -79,6 +80,22 @@ Optional environment variables:
 - **Demo Student Switching:** Resolves the active demo student strictly on the server via an `HttpOnly` cookie (`mess_demo_student_code`, defaulting to `STU-A01`) validated against `demo_profiles`. Switching students calls `POST /api/demo-session`.
 - **Meal-Level Rating Submission:** Displays the dishes for the selected date/meal (URL-synced `?date=YYYY-MM-DD&meal=...`). Students submit a 1–5 rating with an optional reason (`Repetitive`, `Too oily`, `Taste`, `Portion size`, `Other`) and optional 280-character note via `POST /api/mess-pulse/ratings` (never trusting client-supplied `userId`).
 - **Duplicate Prevention & Aggregation:** Upserts on `(user_id, meal_date, meal_type) WHERE rating_scope = 'meal'` so repeat submissions update the existing rating in place. The summary card counts each student once per date/meal (preferring meal-level ratings over seeded dish ratings) and shows the average score, 1–5 distribution, reason counts, and recent notes.
+
+### Dinner Skip Pact (`/student`)
+- **Dinner-Only Scope:** Integrated directly into `/student`. Breakfast and lunch remain available in Mess Pulse without delivery slot commitments; Skip Pact uses only dinner dates present in the active published weekly menu.
+- **API Endpoints (Strict Zod Validation):**
+  - `GET /api/skip-pacts?date=YYYY-MM-DD` — Returns the active demo student's dinner Skip Pact (or `null`), available dinner dates from the published menu, and the PostgreSQL-backed hostel commitment summary. Optional `meal` query parameter must be `dinner`.
+  - `POST /api/skip-pacts` — Accepts only `{ mealDate, mealType: "dinner", slotTime: "19:45" | "20:30", reason? }` (max 280 chars). Rejects client-supplied `userId`, `hostelBlock`, `status`, `datasetTag`, `id`, `pactId`, or `cancelledAt`. Derives `user_id` and `hostel_block` strictly from `resolveActiveDemoStudent()`, verifies a published dinner menu exists for `mealDate`, and returns `201` (created) or `200` (updated/reactivated).
+  - `POST /api/skip-pacts/cancel` — Accepts only `{ mealDate, mealType: "dinner" }`. Cancels the active student's dinner pact in place and returns `200` for both `cancelled` and `already_cancelled` (idempotent).
+- **State Transitions & Concurrency Safety:**
+  - *None → Active:* Inserts a new row with `status = 'active'`, `cancelled_at = NULL`, and `dataset_tag = 'app'`.
+  - *Active → Active (edit):* Updates `slot_time`, `hostel_block`, `reason`, and `dataset_tag = 'app'` in place, preserving the pact UUID.
+  - *Active → Cancelled:* Sets `status = 'cancelled'`, `cancelled_at = NOW()`, and `dataset_tag = 'app'` in place (records are never deleted).
+  - *Cancelled → Active (reactivate):* Reactivates in place with `status = 'active'`, `cancelled_at = NULL`, and `dataset_tag = 'app'`, preserving the original pact UUID (including when reactivating a seeded cancelled pact).
+  - *Batched (immutable):* Any attempt to modify or cancel a pact with `status = 'batched'` returns **`409 Conflict`** with no database mutation. Row-level `FOR UPDATE` locks plus an atomic `INSERT ... ON CONFLICT (user_id, meal_date, meal_type) DO UPDATE ... WHERE skip_pacts.status <> 'batched'` prevent duplicates and protect batched rows under concurrent requests.
+- **Hostel Commitment Summary (Early Demand Signal):**
+  - Aggregates active and batched dinner Skip Pacts directly from PostgreSQL grouped by hostel block (`A`, `B`, `C`) and delivery slot (`19:45` / `7:45 PM`, `20:30` / `8:30 PM`), excluding cancelled pacts.
+  - This is an early demand signal only—restaurant discovery, food intents, Swiggy OAuth/MCP ordering, batch assignment, rider simulation, and final forecasting are still deferred.
 
 ---
 
@@ -147,7 +164,7 @@ Expected demo counts:
 | `mess_menus` | 1 | Campus-wide weekly menu (`2026-12-21` to `2026-12-27`) |
 | `mess_menu_items` | 63 | 7 days × 3 meals × 3 Indian hostel dishes |
 | `mess_pulse_ratings` | 61 | Includes low-rated dinner dishes to demonstrate skip triggers |
-| `skip_pacts` | 12 | Seeded rows only; Skip Pact UI/API not yet implemented |
+| `skip_pacts` | 12 | Active (`student` Skip Pact UI/API); seeded rows tagged `demo_seed_v1`, batched rows immutable |
 | `food_intents` | 11 | All `demo_fixture`; Swiggy MCP not yet implemented |
 | `batch_runs` | 3 | Seeded rows only; batch logistics not yet implemented |
 | `batch_members` | 8 | Seeded rows only (`scrypt` OTP hashes or `NULL`) |
@@ -190,11 +207,11 @@ npm run lint
 # Generate Next.js route types and run TypeScript checking
 npm run typecheck
 
-# Run offline unit tests (foundation + seed invariants + Menu Sync & Mess Pulse validators)
+# Run offline unit tests (foundation + seed invariants + Menu Sync, Mess Pulse & Skip Pact validators)
 npm test
 
 # Run PostgreSQL schema, seed, reset, Menu Sync ownership/rating protection,
-# and Mess Pulse upsert integration tests inside isolated rolled-back schemas
+# Mess Pulse upsert, and Skip Pact state/concurrency integration tests inside isolated schemas
 npm run test:db
 
 # Create a production build
@@ -210,9 +227,10 @@ npm run start
 
 - `/` — Overview with `/api/health` probe and links to active and placeholder modules
 - `/menu-sync` — **Active:** Menu image upload, extraction review, safe save, and weekly menu browser
-- `/student` — **Active:** Mess Pulse meal dishes, demo student switcher, 1–5 rating submission, and aggregate summary
+- `/student` — **Active:** Mess Pulse meal dishes, demo student switcher, 1–5 rating submission, aggregate summary, and Dinner Skip Pact
 - `/warden` — **Placeholder:** Deferred beyond this stage
 - `/mcp-activity` — **Placeholder:** Deferred beyond this stage
 - `/api/health` — Public app + PostgreSQL health endpoint
 - `/api/menu-sync/active`, `/api/menu-sync/extract`, `/api/menu-sync/save` — Menu Sync endpoints
 - `/api/mess-pulse`, `/api/mess-pulse/ratings`, `/api/demo-session` — Mess Pulse & demo student session endpoints
+- `/api/skip-pacts`, `/api/skip-pacts/cancel` — Dinner Skip Pact endpoints

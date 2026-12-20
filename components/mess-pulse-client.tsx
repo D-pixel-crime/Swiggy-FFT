@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
+  CalendarCheck2,
   CheckCircle2,
   Loader2,
   MessageSquare,
@@ -14,6 +15,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import {
+  DELIVERY_SLOT_LABELS,
   MEAL_TYPES,
   MEAL_TYPE_LABELS,
   PULSE_REASONS,
@@ -25,13 +27,17 @@ import {
 } from "@/lib/domain";
 import type { DemoStudentProfile } from "@/lib/server/demo-context";
 import type { MealPulseViewDTO } from "@/lib/server/mess-pulse-service";
+import type { SkipPactViewDTO } from "@/lib/server/skip-pact-service";
 import { CategoryTag, DietBadge } from "@/components/diet-badge";
+import { SkipPactPanel } from "@/components/skip-pact-panel";
 
 interface MessPulseClientProps {
   initialStudent: DemoStudentProfile | null;
   students: DemoStudentProfile[];
   availableDates: string[];
+  availableDinnerDates: string[];
   initialPulse: MealPulseViewDTO;
+  initialSkipPact: SkipPactViewDTO;
   databaseUnavailable?: boolean;
 }
 
@@ -88,7 +94,9 @@ export function MessPulseClient({
   initialStudent,
   students,
   availableDates,
+  availableDinnerDates,
   initialPulse,
+  initialSkipPact,
   databaseUnavailable = false,
 }: MessPulseClientProps) {
   const router = useRouter();
@@ -97,16 +105,24 @@ export function MessPulseClient({
     initialStudent,
   );
   const [dates, setDates] = useState<string[]>(availableDates);
+  const [dinnerDates, setDinnerDates] = useState<string[]>(availableDinnerDates);
   const [selectedDate, setSelectedDate] = useState<string>(initialPulse.mealDate);
   const [selectedMeal, setSelectedMeal] = useState<MealType>(initialPulse.mealType);
   const [pulse, setPulse] = useState<MealPulseViewDTO>(initialPulse);
+  const [skipPact, setSkipPact] = useState<SkipPactViewDTO>(initialSkipPact);
 
   // Loading & error states for meal/student fetching
   const [isLoadingMeal, setIsLoadingMeal] = useState(false);
+  const [isLoadingSkipPact, setIsLoadingSkipPact] = useState(false);
   const [isSwitchingStudent, setIsSwitchingStudent] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(
     databaseUnavailable
       ? "Database connection is unavailable. Connect Postgres to load dishes and save ratings."
+      : null,
+  );
+  const [skipPactLoadError, setSkipPactLoadError] = useState<string | null>(
+    databaseUnavailable
+      ? "Database connection is unavailable. Connect Postgres to load or save Skip Pacts."
       : null,
   );
 
@@ -177,19 +193,68 @@ export function MessPulseClient({
     }
   };
 
+  const fetchSkipPact = async (date: string) => {
+    setIsLoadingSkipPact(true);
+    setSkipPactLoadError(null);
+
+    try {
+      const response = await fetch(
+        `/api/skip-pacts?date=${encodeURIComponent(date)}&meal=dinner`,
+        { cache: "no-store" },
+      );
+      const data = (await response.json()) as {
+        error?: string;
+        activeStudent?: DemoStudentProfile | null;
+        availableDinnerDates?: string[];
+        skipPact?: SkipPactViewDTO;
+      };
+
+      if (!response.ok || !data.skipPact) {
+        setSkipPactLoadError(data.error ?? "Failed to load Skip Pact status.");
+        return;
+      }
+
+      if (data.activeStudent) {
+        setActiveStudent(data.activeStudent);
+      }
+      if (data.availableDinnerDates) {
+        setDinnerDates(data.availableDinnerDates);
+      }
+      setSkipPact(data.skipPact);
+    } catch {
+      setSkipPactLoadError(
+        "Could not reach the Skip Pact endpoint. Please retry.",
+      );
+    } finally {
+      setIsLoadingSkipPact(false);
+    }
+  };
+
   const handleSelectDate = (date: string) => {
     setSelectedDate(date);
     void fetchMealPulse(date, selectedMeal);
+    void fetchSkipPact(date);
   };
 
   const handleSelectMeal = (meal: MealType) => {
     setSelectedMeal(meal);
     void fetchMealPulse(selectedDate, meal);
+    if (meal === "dinner") {
+      void fetchSkipPact(selectedDate);
+    }
+  };
+
+  const handleSelectDinnerDate = (date: string) => {
+    setSelectedDate(date);
+    setSelectedMeal("dinner");
+    void fetchMealPulse(date, "dinner");
+    void fetchSkipPact(date);
   };
 
   const handleSwitchStudent = async (profileCode: string) => {
     setIsSwitchingStudent(true);
     setLoadError(null);
+    setSkipPactLoadError(null);
     setFormError(null);
     setSubmitBanner(null);
 
@@ -208,7 +273,10 @@ export function MessPulseClient({
         return;
       }
       setActiveStudent(data.activeStudent);
-      await fetchMealPulse(selectedDate, selectedMeal);
+      await Promise.all([
+        fetchMealPulse(selectedDate, selectedMeal),
+        fetchSkipPact(selectedDate),
+      ]);
     } catch {
       setLoadError("Could not reach the session endpoint. Please retry.");
     } finally {
@@ -420,6 +488,50 @@ export function MessPulseClient({
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
+
+        {/* Dinner Skip Pact quick status / dinner-only guidance */}
+        {selectedMeal === "dinner" ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-accent-400/40 bg-accent-soft/70 px-3.5 py-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-charcoal-800">
+              <CalendarCheck2
+                className="h-4 w-4 shrink-0 text-accent-600"
+                aria-hidden="true"
+              />
+              <span>
+                <span className="font-semibold">Dinner Skip Pact:</span>{" "}
+                {skipPact.pact?.status === "batched"
+                  ? `Already batched for ${DELIVERY_SLOT_LABELS[skipPact.pact.slotTime]} (${skipPact.pact.slotTime}).`
+                  : skipPact.pact?.status === "active"
+                    ? `Active for ${DELIVERY_SLOT_LABELS[skipPact.pact.slotTime]} (${skipPact.pact.slotTime}) · Block ${skipPact.pact.hostelBlock}.`
+                    : skipPact.pact?.status === "cancelled"
+                      ? "Previous commitment cancelled — you can reactivate below."
+                      : `${skipPact.commitmentSummary.totalCommitted} ${skipPact.commitmentSummary.totalCommitted === 1 ? "student" : "students"} committed for ${formatShortDate(selectedDate)} dinner.`}
+              </span>
+            </div>
+            <a
+              href="#skip-pact"
+              className="inline-flex items-center gap-1 font-semibold text-accent-600 hover:underline"
+            >
+              Go to Skip Pact
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cream-300 bg-cream-100/80 px-3.5 py-2.5 text-xs text-charcoal-600">
+            <span>
+              <span className="font-semibold text-charcoal-800">Skip Pact is dinner-only.</span>{" "}
+              Breakfast and lunch ratings work normally here; switch to dinner to commit a delivery slot (7:45 PM or 8:30 PM).
+            </span>
+            <button
+              type="button"
+              onClick={() => handleSelectMeal("dinner")}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-cream-300 bg-white px-2.5 py-1 text-xs font-semibold text-accent-600 hover:border-accent-400"
+            >
+              Switch to Dinner
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </section>
 
       {loadError && (
@@ -865,11 +977,32 @@ export function MessPulseClient({
           </section>
 
           <p className="rounded-xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-xs text-charcoal-500">
-            Ratings are counted once per student per date and meal. Warden dashboards,
-            Skip Pact, and Swiggy MCP ordering are intentionally deferred to later steps.
+            Ratings are counted once per student per date and meal. Restaurant discovery,
+            food intents, Swiggy ordering, rider simulation, and final forecasting remain deferred.
           </p>
         </div>
       </div>
+
+      {/* Prominent Dinner-Only Skip Pact Section */}
+      {selectedMeal === "dinner" && (
+        <SkipPactPanel
+          activeStudent={activeStudent}
+          selectedDate={selectedDate}
+          availableDinnerDates={dinnerDates}
+          skipPact={skipPact}
+          isLoading={isLoadingSkipPact}
+          loadError={skipPactLoadError}
+          databaseUnavailable={databaseUnavailable}
+          onRetry={() => void fetchSkipPact(selectedDate)}
+          onSelectDinnerDate={handleSelectDinnerDate}
+          onSkipPactUpdated={(nextView, nextStudent) => {
+            setSkipPact(nextView);
+            if (nextStudent) {
+              setActiveStudent(nextStudent);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

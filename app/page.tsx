@@ -43,8 +43,9 @@ export default function OverviewPage() {
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-charcoal-500 sm:text-base">
           Sync the weekly hostel mess menu with review-before-save validation,
-          then collect student 1–5 sentiment in Mess Pulse. Skip Pact, warden
-          analytics, and Swiggy MCP remain deferred to subsequent stages.
+          collect student 1–5 sentiment in Mess Pulse, and commit dinner delivery
+          slots with Skip Pact. Restaurant discovery, food intents, Swiggy MCP
+          ordering, rider simulation, and final forecasting remain deferred.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
           <Link
