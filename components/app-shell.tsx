@@ -143,7 +143,7 @@ export function AppShell({ environmentLabel, children }: AppShellProps) {
             Mess Mode &mdash; Menu Sync &amp; Mess Pulse
           </p>
           <p>
-            Skip Pact, warden analytics, and Swiggy MCP ordering are not enabled in this stage.
+            Prototype demo data only &mdash; live Swiggy MCP ordering, checkout, and warden analytics are not enabled in this stage.
           </p>
         </div>
       </footer>

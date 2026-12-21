@@ -2,6 +2,7 @@ export type WorkspaceKey =
   | "overview"
   | "menu-sync"
   | "student"
+  | "discover"
   | "warden"
   | "mcp-activity";
 
@@ -33,6 +34,13 @@ export const PRIMARY_NAVIGATION: readonly NavigationItem[] = [
     label: "Mess Pulse",
     href: "/student",
     shortDescription: "Inspect the selected meal, submit a 1–5 rating, and view sentiment.",
+    statusLabel: "Active",
+  },
+  {
+    key: "discover",
+    label: "Discover",
+    href: "/discover",
+    shortDescription: "Search prototype demo restaurants, browse menus, and build a planning selection.",
     statusLabel: "Active",
   },
   {

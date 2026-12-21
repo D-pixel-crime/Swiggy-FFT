@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CalendarSync,
   ClipboardList,
+  Compass,
   Star,
 } from "lucide-react";
 import { HealthStatusCard } from "@/components/health-status-card";
@@ -15,6 +16,7 @@ const WORKSPACE_ICONS: Record<
 > = {
   "menu-sync": CalendarSync,
   student: Star,
+  discover: Compass,
   warden: ClipboardList,
   "mcp-activity": Activity,
 };
@@ -43,9 +45,10 @@ export default function OverviewPage() {
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-charcoal-500 sm:text-base">
           Sync the weekly hostel mess menu with review-before-save validation,
-          collect student 1–5 sentiment in Mess Pulse, and commit dinner delivery
-          slots with Skip Pact. Restaurant discovery, food intents, Swiggy MCP
-          ordering, rider simulation, and final forecasting remain deferred.
+          collect student 1–5 sentiment in Mess Pulse, commit dinner delivery
+          slots with Skip Pact, and browse prototype demo restaurants for meal
+          planning. Live Swiggy ordering, rider simulation, and final
+          forecasting remain deferred.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
           <Link
@@ -60,6 +63,12 @@ export default function OverviewPage() {
             className="inline-flex items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-4 py-2.5 text-sm font-semibold text-charcoal-900 transition-colors hover:border-charcoal-500 hover:bg-cream-200"
           >
             Open Mess Pulse
+          </Link>
+          <Link
+            href="/discover"
+            className="inline-flex items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-4 py-2.5 text-sm font-semibold text-charcoal-900 transition-colors hover:border-charcoal-500 hover:bg-cream-200"
+          >
+            Discover Demo Menus
           </Link>
         </div>
       </section>
@@ -78,7 +87,7 @@ export default function OverviewPage() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {workspaces.map((item) => {
             const Icon = WORKSPACE_ICONS[item.key];
             const isActive = item.statusLabel === "Active";

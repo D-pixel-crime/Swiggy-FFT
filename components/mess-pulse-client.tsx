@@ -425,6 +425,35 @@ export function MessPulseClient({
         </div>
       </header>
 
+      {/* Discovery Entry Point */}
+      <section
+        aria-label="Explore alternative demo food options"
+        className="flex flex-col justify-between gap-3 rounded-2xl border border-accent-400/40 bg-accent-soft/75 px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
+      >
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-charcoal-900">
+              <UtensilsCrossed className="h-3.5 w-3.5 text-accent-600" aria-hidden="true" />
+              Skipping today&rsquo;s mess meal?
+            </span>
+            <span className="rounded-full border border-accent-400/50 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent-600">
+              Prototype demo data
+            </span>
+          </div>
+          <p className="text-xs text-charcoal-600">
+            Search nearby demo restaurants, browse menus, and sketch a temporary
+            food plan before committing a dinner slot.
+          </p>
+        </div>
+        <Link
+          href="/discover"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-accent-500 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-accent-600"
+        >
+          Discover demo menus
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </section>
+
       {/* Day & Meal Selector */}
       <section
         aria-label="Select meal date and type"

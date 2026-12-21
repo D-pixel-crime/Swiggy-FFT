@@ -72,3 +72,16 @@ export {
   type SearchRestaurantsInput,
   type SearchRestaurantsResult,
 } from "./food-discovery";
+export {
+  EMPTY_FOOD_PLAN,
+  MAX_FOOD_PLAN_ITEM_QUANTITY,
+  addItemToPlan,
+  decrementItemInPlan,
+  getPlanItemQuantity,
+  removeItemFromPlan,
+  summarizeFoodPlan,
+  type FoodPlanItem,
+  type FoodPlanRestaurantGroup,
+  type FoodPlanState,
+  type FoodPlanSummary,
+} from "./food-plan";
