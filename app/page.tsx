@@ -38,7 +38,7 @@ export default function OverviewPage() {
             aria-hidden="true"
             className="h-1.5 w-1.5 rounded-full bg-accent-500"
           />
-          Stage 2 &middot; Menu Sync &amp; Mess Pulse active
+          Hackathon prototype &middot; Demo data only
         </span>
         <h1 className="text-3xl font-semibold tracking-tight text-charcoal-900 sm:text-4xl">
           Mess Mode workspace
@@ -46,29 +46,29 @@ export default function OverviewPage() {
         <p className="max-w-2xl text-sm leading-relaxed text-charcoal-500 sm:text-base">
           Sync the weekly hostel mess menu with review-before-save validation,
           collect student 1–5 sentiment in Mess Pulse, commit dinner delivery
-          slots with Skip Pact, and browse prototype demo restaurants for meal
-          planning. Live Swiggy ordering, rider simulation, and final
-          forecasting remain deferred.
+          slots with Skip Pact, browse prototype demo restaurants, and propose
+          shared dinner plans. Demo only &mdash; no order is placed, and live
+          external food-delivery ordering is not connected.
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
           <Link
-            href="/menu-sync"
+            href="/student"
             className="inline-flex items-center gap-2 rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-accent-600"
           >
-            Open Menu Sync
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-          <Link
-            href="/student"
-            className="inline-flex items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-4 py-2.5 text-sm font-semibold text-charcoal-900 transition-colors hover:border-charcoal-500 hover:bg-cream-200"
-          >
             Open Mess Pulse
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
           <Link
             href="/discover"
             className="inline-flex items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-4 py-2.5 text-sm font-semibold text-charcoal-900 transition-colors hover:border-charcoal-500 hover:bg-cream-200"
           >
             Discover Demo Menus
+          </Link>
+          <Link
+            href="/menu-sync"
+            className="inline-flex items-center gap-2 rounded-xl border border-cream-300 bg-cream-50 px-4 py-2.5 text-sm font-semibold text-charcoal-900 transition-colors hover:border-charcoal-500 hover:bg-cream-200"
+          >
+            Open Menu Sync
           </Link>
         </div>
       </section>
@@ -82,7 +82,7 @@ export default function OverviewPage() {
               Modules
             </h2>
             <p className="mt-0.5 text-sm text-charcoal-500">
-              Menu Sync and Mess Pulse are live against PostgreSQL; Warden and MCP Activity are still placeholders.
+              Menu Sync, Mess Pulse (with Skip Pact &amp; Food Plan), and Discover (prototype demo data) are active; Warden and MCP Activity remain placeholders.
             </p>
           </div>
         </div>

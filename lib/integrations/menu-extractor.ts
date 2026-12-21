@@ -125,6 +125,30 @@ function extractJsonObject(rawText: string): unknown {
   return JSON.parse(candidate);
 }
 
+function parseVisionDraft(
+  rawText: string,
+  providerLabel: string,
+): ExtractedMenuDraft {
+  let parsedJson: unknown;
+  try {
+    parsedJson = extractJsonObject(rawText);
+  } catch {
+    throw new VisionExtractionError(
+      providerLabel,
+      "Vision provider output was not valid JSON.",
+    );
+  }
+
+  const validated = extractedMenuDraftSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    throw new VisionExtractionError(
+      providerLabel,
+      "Vision provider output did not match the expected weekly menu schema.",
+    );
+  }
+  return validated.data;
+}
+
 async function runGeminiExtraction(
   imageBase64: string,
   mimeType: MenuUploadMimeType,
@@ -175,24 +199,7 @@ async function runGeminiExtraction(
     );
   }
 
-  let parsedJson: unknown;
-  try {
-    parsedJson = extractJsonObject(rawText);
-  } catch {
-    throw new VisionExtractionError(
-      `Gemini Vision (${model})`,
-      "Vision provider output was not valid JSON.",
-    );
-  }
-
-  const validated = extractedMenuDraftSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    throw new VisionExtractionError(
-      `Gemini Vision (${model})`,
-      "Vision provider output did not match the expected weekly menu schema.",
-    );
-  }
-  return validated.data;
+  return parseVisionDraft(rawText, `Gemini Vision (${model})`);
 }
 
 async function runOpenAiExtraction(
@@ -246,24 +253,7 @@ async function runOpenAiExtraction(
     );
   }
 
-  let parsedJson: unknown;
-  try {
-    parsedJson = extractJsonObject(rawText);
-  } catch {
-    throw new VisionExtractionError(
-      `OpenAI Vision (${model})`,
-      "Vision provider output was not valid JSON.",
-    );
-  }
-
-  const validated = extractedMenuDraftSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    throw new VisionExtractionError(
-      `OpenAI Vision (${model})`,
-      "Vision provider output did not match the expected weekly menu schema.",
-    );
-  }
-  return validated.data;
+  return parseVisionDraft(rawText, `OpenAI Vision (${model})`);
 }
 
 /**

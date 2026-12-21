@@ -37,7 +37,7 @@ export function EmptyState({
         {plannedItems && plannedItems.length > 0 && (
           <div className="mt-6 rounded-xl border border-dashed border-cream-300 bg-cream-100/70 p-4">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-charcoal-700">
-              Deferred beyond foundation stage
+              Not implemented
             </p>
             <ul className="mt-2.5 grid gap-2 text-sm text-charcoal-500 sm:grid-cols-2">
               {plannedItems.map((item) => (

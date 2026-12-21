@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { HOSTEL_BLOCKS, isValidIsoDate, type HostelBlock } from "@/lib/domain";
 import { getExtractionCapability } from "@/lib/integrations/menu-extractor";
 import { cloneDemoExtractedSample } from "@/lib/integrations/sample-menu";
@@ -69,11 +69,7 @@ export async function GET(request: NextRequest) {
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code?: unknown }).code)
-        : "UNKNOWN";
-    console.error(`[menu-sync] Failed to load active menu (${code})`);
+    console.error(`[menu-sync] Failed to load active menu (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Failed to load the active weekly menu." },
       { status: 500, headers: { "Cache-Control": "no-store" } },

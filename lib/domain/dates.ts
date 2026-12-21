@@ -19,6 +19,13 @@ export function isValidIsoDate(value: string): boolean {
   );
 }
 
+function formatUtcIsoDate(dt: Date): string {
+  const y = String(dt.getUTCFullYear()).padStart(4, "0");
+  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(dt.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function addDaysIso(isoDate: string, days: number): string {
   const match = ISO_DATE_RE.exec(isoDate);
   if (!match) {
@@ -27,10 +34,7 @@ export function addDaysIso(isoDate: string, days: number): string {
   const dt = new Date(
     Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days),
   );
-  const y = String(dt.getUTCFullYear()).padStart(4, "0");
-  const m = String(dt.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(dt.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return formatUtcIsoDate(dt);
 }
 
 export function getWeekDates(weekStartDate: string): string[] {
@@ -78,6 +82,21 @@ export function formatLongDate(isoDate: string): string {
   return isValidIsoDate(isoDate) ? LONG_DATE_FMT.format(toUtcDate(isoDate)) : isoDate;
 }
 
+const DATE_TIME_FMT = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function formatDateTimeLabel(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) {
+    return iso;
+  }
+  return DATE_TIME_FMT.format(dt);
+}
+
 /**
  * Normalizes a PostgreSQL DATE value (string or Date object) to YYYY-MM-DD.
  */
@@ -92,15 +111,9 @@ export function normalizePgDate(value: string | Date): string {
     }
     const parsed = new Date(trimmed);
     if (!Number.isNaN(parsed.getTime())) {
-      const y = String(parsed.getUTCFullYear()).padStart(4, "0");
-      const m = String(parsed.getUTCMonth() + 1).padStart(2, "0");
-      const d = String(parsed.getUTCDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
+      return formatUtcIsoDate(parsed);
     }
     return trimmed;
   }
-  const y = String(value.getUTCFullYear()).padStart(4, "0");
-  const m = String(value.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(value.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return formatUtcIsoDate(value);
 }

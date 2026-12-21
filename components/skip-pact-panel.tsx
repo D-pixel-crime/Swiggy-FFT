@@ -18,6 +18,7 @@ import {
   DELIVERY_SLOTS,
   DELIVERY_SLOT_LABELS,
   HOSTEL_BLOCKS,
+  formatDateTimeLabel,
   formatLongDate,
   formatShortDate,
   formatWeekdayShort,
@@ -37,19 +38,6 @@ interface SkipPactPanelProps {
   onRetry: () => void;
   onSelectDinnerDate: (date: string) => void;
   onSkipPactUpdated: (nextView: SkipPactViewDTO, nextStudent?: DemoStudentProfile) => void;
-}
-
-function formatTimestamp(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) {
-    return iso;
-  }
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(dt);
 }
 
 function getStatusBadge(
@@ -434,7 +422,7 @@ export function SkipPactPanel({
                     )}
                     <p className="mt-3 text-[11px] text-cream-400">
                       Committed by {activeStudent?.displayName ?? "student"} &middot; Updated{" "}
-                      {formatTimestamp(currentPact.updatedAt)}
+                      {formatDateTimeLabel(currentPact.updatedAt)}
                     </p>
                   </div>
 
@@ -490,7 +478,7 @@ export function SkipPactPanel({
                       </p>
                     )}
                     <p className="mt-2.5 text-[11px] text-charcoal-500">
-                      Updated {formatTimestamp(currentPact.updatedAt)}
+                      Updated {formatDateTimeLabel(currentPact.updatedAt)}
                     </p>
                   </div>
 
@@ -531,7 +519,7 @@ export function SkipPactPanel({
                     <p className="mt-1.5 text-sm text-charcoal-800">
                       You cancelled your dinner Skip Pact
                       {currentPact.cancelledAt
-                        ? ` on ${formatTimestamp(currentPact.cancelledAt)}`
+                        ? ` on ${formatDateTimeLabel(currentPact.cancelledAt)}`
                         : ""}
                       . Previous slot:{" "}
                       <span className="font-semibold">
@@ -794,8 +782,9 @@ export function SkipPactPanel({
           </div>
 
           <p className="text-[11px] leading-relaxed text-charcoal-500">
-            Early demand signal only (excludes cancelled pacts). Restaurant discovery,
-            food intents, Swiggy ordering, and final forecasting are deferred to later stages.
+            Early demand signal only (excludes cancelled pacts). Browse prototype
+            demo menus in Discover or add a food intent below &mdash; Demo only
+            &mdash; no order is placed.
           </p>
         </aside>
       </div>

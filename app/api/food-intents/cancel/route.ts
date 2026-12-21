@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { resolveActiveDemoStudent } from "@/lib/server/demo-context";
 import {
   cancelFoodIntentInTransaction,
@@ -12,12 +12,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
-
-function extractPgCode(err: unknown): string {
-  return typeof err === "object" && err !== null && "code" in err
-    ? String((err as { code?: unknown }).code)
-    : "UNKNOWN";
-}
 
 export async function POST(request: NextRequest) {
   if (!isDatabaseConfigured()) {
@@ -58,7 +52,7 @@ export async function POST(request: NextRequest) {
   try {
     student = await resolveActiveDemoStudent();
   } catch (err) {
-    console.error(`[food-intents] Student resolution failed (${extractPgCode(err)})`);
+    console.error(`[food-intents] Student resolution failed (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Could not resolve the active demo student profile." },
       { status: 500, headers: NO_STORE_HEADERS },
@@ -117,7 +111,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const pgCode = extractPgCode(err);
+    const pgCode = extractPgErrorCode(err);
     if (pgCode === "23503") {
       return NextResponse.json(
         {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { isLiveSourceLabelAllowed } from "@/lib/integrations/menu-extractor";
 import { resolveActiveDemoWarden } from "@/lib/server/demo-context";
 import {
@@ -93,11 +93,7 @@ export async function POST(request: NextRequest) {
         { status: 409, headers: { "Cache-Control": "no-store" } },
       );
     }
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code?: unknown }).code)
-        : "UNKNOWN";
-    console.error(`[menu-sync] Save menu failed (${code})`);
+    console.error(`[menu-sync] Save menu failed (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Could not save the weekly menu. Please review your entries and retry." },
       { status: 500, headers: { "Cache-Control": "no-store" } },

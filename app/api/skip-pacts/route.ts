@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { resolveActiveDemoStudent } from "@/lib/server/demo-context";
 import {
   getSkipPactViewFromClient,
@@ -15,12 +15,6 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function extractPgCode(err: unknown): string {
-  return typeof err === "object" && err !== null && "code" in err
-    ? String((err as { code?: unknown }).code)
-    : "UNKNOWN";
-}
 
 export async function GET(request: NextRequest) {
   if (!isDatabaseConfigured()) {
@@ -73,7 +67,7 @@ export async function GET(request: NextRequest) {
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
-    console.error(`[skip-pacts] Load failed (${extractPgCode(err)})`);
+    console.error(`[skip-pacts] Load failed (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Failed to load Skip Pact data." },
       { status: 500, headers: { "Cache-Control": "no-store" } },
@@ -115,7 +109,16 @@ export async function POST(request: NextRequest) {
   }
 
   // Always derive user_id and hostel_block from server-validated active demo student.
-  const student = await resolveActiveDemoStudent();
+  let student;
+  try {
+    student = await resolveActiveDemoStudent();
+  } catch (err) {
+    console.error(`[skip-pacts] Student resolution failed (${extractPgErrorCode(err)})`);
+    return NextResponse.json(
+      { error: "Could not resolve the active demo student profile." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (!student) {
     return NextResponse.json(
       {
@@ -171,7 +174,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const pgCode = extractPgCode(err);
+    const pgCode = extractPgErrorCode(err);
     if (pgCode === "23505") {
       return NextResponse.json(
         {

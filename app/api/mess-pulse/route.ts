@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { getWeekDates, type MealType } from "@/lib/domain";
 import {
   listDemoStudents,
@@ -63,11 +63,7 @@ export async function GET(request: NextRequest) {
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code?: unknown }).code)
-        : "UNKNOWN";
-    console.error(`[mess-pulse] Load failed (${code})`);
+    console.error(`[mess-pulse] Load failed (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Failed to load Mess Pulse data." },
       { status: 500, headers: { "Cache-Control": "no-store" } },

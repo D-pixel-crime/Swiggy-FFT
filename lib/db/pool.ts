@@ -11,6 +11,12 @@ declare global {
  * Cached on globalThis in non-production environments to prevent unbounded pools
  * across Next.js hot reloads.
  */
+export function extractPgErrorCode(err: unknown): string {
+  return typeof err === "object" && err !== null && "code" in err
+    ? String((err as { code?: unknown }).code)
+    : "UNKNOWN";
+}
+
 export function getPool(): Pool {
   if (globalThis.__messModePgPool) {
     return globalThis.__messModePgPool;
@@ -20,11 +26,7 @@ export function getPool(): Pool {
 
   pool.on("error", (err) => {
     // Log only the error name/code so connection strings are never leaked.
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code?: unknown }).code)
-        : "UNKNOWN";
-    console.error(`[db] Idle client error (${code}): ${err.name}`);
+    console.error(`[db] Idle client error (${extractPgErrorCode(err)}): ${err.name}`);
   });
 
   // Reuse a single pool per server process (survives Next.js dev hot reloads).
@@ -52,11 +54,7 @@ export async function checkDatabaseHealth(): Promise<DatabaseHealthStatus> {
     await query("SELECT 1 AS ok");
     return "ok";
   } catch (err) {
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code?: unknown }).code)
-        : "UNKNOWN";
-    console.error(`[db] Health probe failed (${code})`);
+    console.error(`[db] Health probe failed (${extractPgErrorCode(err)})`);
     return "unavailable";
   }
 }

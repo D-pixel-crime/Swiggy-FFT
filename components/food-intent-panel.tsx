@@ -23,6 +23,7 @@ import {
   DELIVERY_SLOT_LABELS,
   FOOD_INTENT_MAX_QUANTITY,
   FOOD_INTENT_MIN_QUANTITY,
+  formatDateTimeLabel,
   formatLongDate,
   formatPricePaiseToInr,
   formatShortDate,
@@ -71,19 +72,6 @@ interface FoodIntentPanelProps {
     nextSkipPact?: SkipPactViewDTO,
     nextStudent?: DemoStudentProfile,
   ) => void;
-}
-
-function formatTimestamp(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) {
-    return iso;
-  }
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(dt);
 }
 
 function getIntentBadge(foodPlan: FoodPlanViewDTO): {
@@ -337,7 +325,17 @@ export function FoodIntentPanel({
     catalog.find((r) => r.id === restaurantId) ?? null;
   const selectedItem =
     selectedRestaurant?.items.find((i) => i.id === itemId) ?? null;
+  const preselectedRestaurant = preselectedSelection
+    ? (catalog.find((r) => r.id === preselectedSelection.restaurantId) ?? null)
+    : null;
+  const preselectedItem = preselectedSelection
+    ? (preselectedRestaurant?.items.find(
+        (i) => i.id === preselectedSelection.itemId,
+      ) ?? null)
+    : null;
   const intentBadge = getIntentBadge(foodPlan);
+  const lockedState =
+    currentIntent && isLocked ? getLockedIntentState(currentIntent) : null;
   const groupSummary = foodPlan.groupSummary;
 
   const openEditor = () => {
@@ -523,7 +521,7 @@ export function FoodIntentPanel({
               {intentBadge.label}
             </span>
             <span className="rounded-full border border-cream-300 bg-white px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-charcoal-600">
-              Demo fixtures
+              Prototype demo data
             </span>
           </div>
           <h2
@@ -538,8 +536,11 @@ export function FoodIntentPanel({
               {formatLongDate(selectedDate)}
             </span>{" "}
             to see compatible Block{" "}
-            {activeStudent?.hostelBlock ?? "—"} interests. Saving an intent is a
-            preference only &mdash; no order is placed.
+            {activeStudent?.hostelBlock ?? "—"} interests. This is a proposed
+            plan, not a completed order.{" "}
+            <span className="font-medium text-charcoal-700">
+              Demo only &mdash; no order is placed.
+            </span>
           </p>
         </div>
 
@@ -692,38 +693,60 @@ export function FoodIntentPanel({
                 </div>
               )}
 
+              {showPreselectNotice && isLocked && preselectedItem && (
+                <div
+                  role="note"
+                  className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-950"
+                >
+                  <Info
+                    className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    You selected{" "}
+                    <span className="font-semibold">{preselectedItem.name}</span>{" "}
+                    from{" "}
+                    <span className="font-semibold">
+                      {preselectedRestaurant?.name}
+                    </span>
+                    , but {activeStudent?.displayName ?? "this student"}&rsquo;s{" "}
+                    {formatShortDate(selectedDate)} dinner intent is already
+                    locked in a demo batch. Pick an open dinner date (e.g., Wed{" "}
+                    23 Dec) or switch demo student above, then select the dish
+                    again from Discover.
+                  </span>
+                </div>
+              )}
+
               {/* STATE: LOCKED BY EXISTING BATCH REFERENCE */}
-              {currentIntent && isLocked && (() => {
-                const lockedState = getLockedIntentState(currentIntent);
-                return (
-                  <div className="space-y-4">
-                    <div className="rounded-xl border border-charcoal-800 bg-charcoal-900 p-4 text-cream-50">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-accent-400">
-                          <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                          {lockedState.cardTitle}
-                        </span>
-                        <span className="rounded-full border border-charcoal-700 bg-charcoal-800 px-2.5 py-0.5 text-xs font-semibold text-cream-100">
-                          {DELIVERY_SLOT_LABELS[currentIntent.slotTime]}
-                        </span>
-                      </div>
-                      <p className="mt-2.5 text-base font-semibold">
-                        {currentIntent.itemName}
-                      </p>
-                      <p className="text-xs text-cream-300">
-                        {currentIntent.restaurantName} &middot; Qty{" "}
-                        {currentIntent.quantity}
-                        {currentIntent.lineTotalLabel
-                          ? ` · ${currentIntent.lineTotalLabel} (demo)`
-                          : ""}
-                      </p>
-                      <p className="mt-2 text-xs leading-relaxed text-cream-300">
-                        {lockedState.description}
-                      </p>
+              {currentIntent && lockedState && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-charcoal-800 bg-charcoal-900 p-4 text-cream-50">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-accent-400">
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                        {lockedState.cardTitle}
+                      </span>
+                      <span className="rounded-full border border-charcoal-700 bg-charcoal-800 px-2.5 py-0.5 text-xs font-semibold text-cream-100">
+                        {DELIVERY_SLOT_LABELS[currentIntent.slotTime]}
+                      </span>
                     </div>
+                    <p className="mt-2.5 text-base font-semibold">
+                      {currentIntent.itemName}
+                    </p>
+                    <p className="text-xs text-cream-300">
+                      {currentIntent.restaurantName} &middot; Qty{" "}
+                      {currentIntent.quantity}
+                      {currentIntent.lineTotalLabel
+                        ? ` · ${currentIntent.lineTotalLabel} (demo)`
+                        : ""}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-cream-300">
+                      {lockedState.description}
+                    </p>
                   </div>
-                );
-              })()}
+                </div>
+              )}
 
               {/* STATE: SAVED INTENT (view + edit/remove) */}
               {currentIntent && !isLocked && !isFormOpen && (
@@ -777,8 +800,8 @@ export function FoodIntentPanel({
                     </div>
 
                     <p className="mt-2.5 text-[11px] text-charcoal-500">
-                      Source: Demo fixture &middot; Updated{" "}
-                      {formatTimestamp(currentIntent.updatedAt)}
+                      Source: Prototype demo data &middot; Updated{" "}
+                      {formatDateTimeLabel(currentIntent.updatedAt)}
                     </p>
                   </div>
 
@@ -998,7 +1021,7 @@ export function FoodIntentPanel({
                     </p>
                   )}
 
-                  <div className="flex flex-wrap gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <button
                       type="submit"
                       disabled={
@@ -1031,6 +1054,9 @@ export function FoodIntentPanel({
                     >
                       Back
                     </button>
+                    <p className="w-full text-[11px] font-medium text-charcoal-600">
+                      Demo only &mdash; no order is placed.
+                    </p>
                   </div>
                 </form>
               )}
@@ -1076,9 +1102,13 @@ export function FoodIntentPanel({
           </div>
 
           <p className="text-[11px] leading-relaxed text-charcoal-500">
-            Grouping rule: same dinner date, hostel block, and delivery slot; ranked
-            by compatible student count, total quantity, then name. Suggested matches
-            are not confirmed orders, and no private student fields are shown.
+            <span className="font-semibold text-charcoal-700">
+              Demo only &mdash; no order is placed.
+            </span>{" "}
+            Grouping rule: same dinner date, hostel block, and delivery slot;
+            ranked by compatible student count, total quantity, then name. This
+            is a proposed group plan, not a completed order, and no private
+            student fields are shown.
           </p>
         </aside>
       </div>

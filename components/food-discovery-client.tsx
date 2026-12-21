@@ -609,13 +609,15 @@ export function FoodDiscoveryClient({
                             aria-hidden="true"
                           />
                           {restaurant.ratingLabel}
-                          <span className="sr-only"> demo rating</span>
+                          <span className="text-[11px] font-normal text-charcoal-500">
+                            demo
+                          </span>
                         </span>
                       )}
                       {restaurant.deliveryTimeLabel && (
                         <span className="inline-flex items-center gap-1 text-charcoal-600">
                           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                          {restaurant.deliveryTimeLabel}
+                          {restaurant.deliveryTimeLabel} (demo)
                         </span>
                       )}
                       {restaurant.priceForTwoLabel && (

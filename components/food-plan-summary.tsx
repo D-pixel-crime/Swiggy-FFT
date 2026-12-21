@@ -225,8 +225,8 @@ function FoodPlanSummaryBody({
       )}
 
       <p className="text-[11px] leading-relaxed text-charcoal-500">
-        Planning only &mdash; saved in this browser tab session. No checkout,
-        payment, or order placement is enabled.
+        Demo only &mdash; no order is placed. Planning selection saved in this
+        browser tab session; checkout and payment are not enabled.
       </p>
     </div>
   );

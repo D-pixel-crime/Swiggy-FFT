@@ -42,7 +42,7 @@ export function AppShell({ environmentLabel, children }: AppShellProps) {
                 Mess Mode
               </span>
               <span className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-cream-400">
-                Menu Sync &amp; Pulse
+                Prototype Demo
               </span>
             </span>
           </Link>
@@ -140,10 +140,10 @@ export function AppShell({ environmentLabel, children }: AppShellProps) {
       <footer className="border-t border-cream-300/80 bg-cream-50/70">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-5 text-xs text-charcoal-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <p className="font-medium text-charcoal-700">
-            Mess Mode &mdash; Menu Sync &amp; Mess Pulse
+            Mess Mode &mdash; Hackathon Prototype
           </p>
           <p>
-            Prototype demo data only &mdash; live Swiggy MCP ordering, checkout, and warden analytics are not enabled in this stage.
+            Prototype demo data only &mdash; external ordering integration, checkout, and warden analytics are not connected.
           </p>
         </div>
       </footer>

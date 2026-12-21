@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { resolveActiveDemoStudent } from "@/lib/server/demo-context";
 import {
   cancelSkipPactInTransaction,
@@ -10,12 +10,6 @@ import { cancelSkipPactSchema } from "@/lib/validators/skip-pact";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function extractPgCode(err: unknown): string {
-  return typeof err === "object" && err !== null && "code" in err
-    ? String((err as { code?: unknown }).code)
-    : "UNKNOWN";
-}
 
 export async function POST(request: NextRequest) {
   if (!isDatabaseConfigured()) {
@@ -51,7 +45,16 @@ export async function POST(request: NextRequest) {
   }
 
   // Always derive user_id from the server-validated active demo student.
-  const student = await resolveActiveDemoStudent();
+  let student;
+  try {
+    student = await resolveActiveDemoStudent();
+  } catch (err) {
+    console.error(`[skip-pacts] Student resolution failed (${extractPgErrorCode(err)})`);
+    return NextResponse.json(
+      { error: "Could not resolve the active demo student profile." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (!student) {
     return NextResponse.json(
       {
@@ -104,7 +107,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    console.error(`[skip-pacts] Cancel failed (${extractPgCode(err)})`);
+    console.error(`[skip-pacts] Cancel failed (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Could not cancel your Skip Pact. Please try again." },
       { status: 500, headers: { "Cache-Control": "no-store" } },

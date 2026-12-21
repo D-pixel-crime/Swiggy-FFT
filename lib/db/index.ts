@@ -4,6 +4,7 @@ export { DatabaseConfigError, isDatabaseConfigured } from "./config";
 export {
   checkDatabaseHealth,
   closePool,
+  extractPgErrorCode,
   getPool,
   query,
   type DatabaseHealthStatus,

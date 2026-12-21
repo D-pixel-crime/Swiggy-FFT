@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -20,6 +20,7 @@ import {
   MEAL_TYPE_LABELS,
   PULSE_REASONS,
   PULSE_REASON_LABELS,
+  formatDateTimeLabel,
   formatShortDate,
   formatWeekdayShort,
   type MealType,
@@ -56,19 +57,6 @@ const RATING_LABELS: Record<number, string> = {
   4: "Good",
   5: "Great",
 };
-
-function formatTimestamp(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) {
-    return iso;
-  }
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(dt);
-}
 
 function getSentimentBadge(average: number | null): {
   label: string;
@@ -170,6 +158,10 @@ export function MessPulseClient({
 
   const [hasInteractedWithFilters, setHasInteractedWithFilters] = useState(false);
 
+  const pulseRequestRef = useRef(0);
+  const skipPactRequestRef = useRef(0);
+  const foodPlanRequestRef = useRef(0);
+
   useEffect(() => {
     if (!hasInteractedWithFilters && preselectedFoodSelection) {
       return;
@@ -179,6 +171,8 @@ export function MessPulseClient({
   }, [selectedDate, selectedMeal, router, hasInteractedWithFilters, preselectedFoodSelection]);
 
   const fetchMealPulse = async (date: string, meal: MealType) => {
+    const requestId = pulseRequestRef.current + 1;
+    pulseRequestRef.current = requestId;
     setIsLoadingMeal(true);
     setLoadError(null);
     setFormError(null);
@@ -196,6 +190,10 @@ export function MessPulseClient({
         pulse?: MealPulseViewDTO;
       };
 
+      if (requestId !== pulseRequestRef.current) {
+        return;
+      }
+
       if (!response.ok || !data.pulse) {
         setLoadError(data.error ?? "Failed to load meal ratings.");
         return;
@@ -210,13 +208,20 @@ export function MessPulseClient({
       setPulse(data.pulse);
       syncFormFromPulse(data.pulse);
     } catch {
+      if (requestId !== pulseRequestRef.current) {
+        return;
+      }
       setLoadError("Could not reach the Mess Pulse endpoint. Please retry.");
     } finally {
-      setIsLoadingMeal(false);
+      if (requestId === pulseRequestRef.current) {
+        setIsLoadingMeal(false);
+      }
     }
   };
 
   const fetchSkipPact = async (date: string) => {
+    const requestId = skipPactRequestRef.current + 1;
+    skipPactRequestRef.current = requestId;
     setIsLoadingSkipPact(true);
     setSkipPactLoadError(null);
 
@@ -232,6 +237,10 @@ export function MessPulseClient({
         skipPact?: SkipPactViewDTO;
       };
 
+      if (requestId !== skipPactRequestRef.current) {
+        return;
+      }
+
       if (!response.ok || !data.skipPact) {
         setSkipPactLoadError(data.error ?? "Failed to load Skip Pact status.");
         return;
@@ -245,15 +254,22 @@ export function MessPulseClient({
       }
       setSkipPact(data.skipPact);
     } catch {
+      if (requestId !== skipPactRequestRef.current) {
+        return;
+      }
       setSkipPactLoadError(
         "Could not reach the Skip Pact endpoint. Please retry.",
       );
     } finally {
-      setIsLoadingSkipPact(false);
+      if (requestId === skipPactRequestRef.current) {
+        setIsLoadingSkipPact(false);
+      }
     }
   };
 
   const fetchFoodPlan = async (date: string) => {
+    const requestId = foodPlanRequestRef.current + 1;
+    foodPlanRequestRef.current = requestId;
     setIsLoadingFoodPlan(true);
     setFoodPlanLoadError(null);
 
@@ -269,6 +285,10 @@ export function MessPulseClient({
         foodPlan?: FoodPlanViewDTO;
       };
 
+      if (requestId !== foodPlanRequestRef.current) {
+        return;
+      }
+
       if (!response.ok || !data.foodPlan) {
         setFoodPlanLoadError(data.error ?? "Failed to load food plan.");
         return;
@@ -282,11 +302,16 @@ export function MessPulseClient({
       }
       setFoodPlan(data.foodPlan);
     } catch {
+      if (requestId !== foodPlanRequestRef.current) {
+        return;
+      }
       setFoodPlanLoadError(
         "Could not reach the food plan endpoint. Please retry.",
       );
     } finally {
-      setIsLoadingFoodPlan(false);
+      if (requestId === foodPlanRequestRef.current) {
+        setIsLoadingFoodPlan(false);
+      }
     }
   };
 
@@ -947,7 +972,7 @@ export function MessPulseClient({
 
                 <p className="mt-3 text-[11px] text-charcoal-500">
                   Saved for {activeStudent?.displayName ?? "active student"} &middot;{" "}
-                  {formatTimestamp(pulse.studentRating.updatedAt)}
+                  {formatDateTimeLabel(pulse.studentRating.updatedAt)}
                 </p>
               </div>
             ) : (
@@ -1083,8 +1108,9 @@ export function MessPulseClient({
           </section>
 
           <p className="rounded-xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-xs text-charcoal-500">
-            Ratings are counted once per student per date and meal. Live Swiggy ordering,
-            checkout, rider simulation, and final forecasting remain deferred.
+            Ratings are counted once per student per date and meal. Demo only
+            &mdash; no order is placed. Live ordering, checkout, rider simulation,
+            and final forecasting are not connected.
           </p>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPool, isDatabaseConfigured } from "@/lib/db";
+import { extractPgErrorCode, getPool, isDatabaseConfigured } from "@/lib/db";
 import { resolveActiveDemoStudent } from "@/lib/server/demo-context";
 import {
   NoMealDishesError,
@@ -43,7 +43,16 @@ export async function POST(request: NextRequest) {
   }
 
   // Always resolve the active demo student on the server — never trust client userId.
-  const student = await resolveActiveDemoStudent();
+  let student;
+  try {
+    student = await resolveActiveDemoStudent();
+  } catch (err) {
+    console.error(`[mess-pulse] Student resolution failed (${extractPgErrorCode(err)})`);
+    return NextResponse.json(
+      { error: "Could not resolve the active demo student profile." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
   if (!student) {
     return NextResponse.json(
       { error: "No active demo student profile found. Run the demo seed first." },
@@ -89,11 +98,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? String((err as { code?: unknown }).code)
-        : "UNKNOWN";
-    console.error(`[mess-pulse] Save rating failed (${code})`);
+    console.error(`[mess-pulse] Save rating failed (${extractPgErrorCode(err)})`);
     return NextResponse.json(
       { error: "Could not save your rating. Please try again." },
       { status: 500, headers: { "Cache-Control": "no-store" } },

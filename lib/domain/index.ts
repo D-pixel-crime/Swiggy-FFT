@@ -49,6 +49,7 @@ export {
 } from "./constants";
 export {
   addDaysIso,
+  formatDateTimeLabel,
   formatLongDate,
   formatShortDate,
   formatWeekdayShort,

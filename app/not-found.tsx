@@ -8,7 +8,7 @@ export default function NotFound() {
       icon={Compass}
       eyebrow="404 Not Found"
       title="This route is not part of the shell"
-      description="The page you requested does not exist yet in the Mess Mode foundation prototype."
+      description="The page you requested does not exist in this Mess Mode prototype."
       action={
         <Link
           href="/"

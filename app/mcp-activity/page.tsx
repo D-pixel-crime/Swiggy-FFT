@@ -42,8 +42,8 @@ export default function McpActivityPage() {
                   colSpan={4}
                   className="px-5 py-10 text-center text-sm text-charcoal-500"
                 >
-                  No MCP integration events recorded yet. External connectors are
-                  not configured in this foundation build.
+                  No MCP integration events recorded. External MCP connections
+                  are not configured in this prototype.
                 </td>
               </tr>
             </tbody>
@@ -53,9 +53,9 @@ export default function McpActivityPage() {
 
       <EmptyState
         icon={Activity}
-        eyebrow="Integration layer idle"
-        title="No MCP connections configured"
-        description="The lib/integrations directory is reserved for future adapters. OAuth flows, tokens, and event ingestion are intentionally out of scope for this prompt."
+        eyebrow="No MCP connections"
+        title="No external MCP connections configured"
+        description="External MCP servers, OAuth flows, account linking, and live food-ordering connectors are not configured in this prototype. Local demo food discovery and optional server-side Menu Sync vision extraction are separate adapters."
         action={
           <Link
             href="/"

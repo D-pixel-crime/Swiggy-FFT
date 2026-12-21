@@ -27,6 +27,7 @@ import {
   MEAL_TYPE_LABELS,
   MENU_UPLOAD_ALLOWED_MIME_TYPES,
   MENU_UPLOAD_MAX_BYTES,
+  formatDateTimeLabel,
   formatShortDate,
   formatWeekdayShort,
   getWeekDates,
@@ -167,19 +168,6 @@ function formatBytes(bytes: number): string {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function formatUpdatedAt(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) {
-    return iso;
-  }
-  return new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(dt);
 }
 
 export function MenuSyncClient({
@@ -1303,7 +1291,7 @@ export function MenuSyncClient({
                 </span>
                 <span>
                   {activeMenu.itemCount} dishes &middot; Updated{" "}
-                  {formatUpdatedAt(activeMenu.updatedAt)}
+                  {formatDateTimeLabel(activeMenu.updatedAt)}
                 </span>
               </div>
             )}

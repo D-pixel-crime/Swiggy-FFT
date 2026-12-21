@@ -24,13 +24,13 @@ export default function WardenPage() {
 
       <EmptyState
         icon={ClipboardList}
-        eyebrow="No schedules available"
-        title="Warden workspace is not yet implemented"
-        description="Operational tools, menu publishing, and summary views are intentionally excluded from the foundation milestone. Return after subsequent domain stages land."
+        eyebrow="Not implemented"
+        title="Warden workspace is not implemented"
+        description="Warden-specific operational tools, forecasting, and analytics views are not implemented in this prototype. Menu uploading and publishing are available in Menu Sync."
         plannedItems={[
-          "Mess schedule sync controls",
           "Headcount forecast summaries",
           "Batch window configuration",
+          "Operational analytics views",
           "Audit overview panels",
         ]}
         action={

@@ -5,11 +5,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Mess Mode — Menu Sync & Mess Pulse",
+    default: "Mess Mode — Hostel Meal Prototype",
     template: "%s | Mess Mode",
   },
   description:
-    "Swiggy Mess Mode demo prototype: Menu Sync and Mess Pulse.",
+    "Food For Thought hackathon prototype for Mess Mode: Menu Sync, Mess Pulse, Skip Pact, prototype demo food discovery, and group meal proposals.",
 };
 
 export default function RootLayout({

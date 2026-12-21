@@ -63,7 +63,7 @@ export function HealthStatusCard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-400">
-            Foundation Health
+            System Health
           </p>
           <h2 className="mt-1 text-lg font-semibold tracking-tight text-cream-50">
             Application &amp; Database Probe
