@@ -56,3 +56,19 @@ export {
   isValidIsoDate,
   normalizePgDate,
 } from "./dates";
+export {
+  FoodProviderError,
+  FoodProviderValidationError,
+  MenuItemNotFoundError,
+  RestaurantNotFoundError,
+  formatPricePaiseToInr,
+  type FoodProvider,
+  type FoodProviderErrorCode,
+  type GetMenuItemInput,
+  type MenuCategory,
+  type MenuItem,
+  type Restaurant,
+  type RestaurantMenu,
+  type SearchRestaurantsInput,
+  type SearchRestaurantsResult,
+} from "./food-discovery";

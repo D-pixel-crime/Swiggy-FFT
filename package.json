@@ -15,7 +15,7 @@
     "db:reset:demo": "tsx scripts/reset-demo.ts",
     "db:counts": "tsx scripts/verify-counts.ts",
     "db:check": "tsx scripts/check-db.ts",
-    "test": "tsx --test scripts/foundation.test.ts scripts/demo-seed-data.test.ts scripts/menu-sync-pulse.test.ts scripts/skip-pact.test.ts",
+    "test": "tsx --test scripts/foundation.test.ts scripts/demo-seed-data.test.ts scripts/menu-sync-pulse.test.ts scripts/skip-pact.test.ts scripts/food-provider.test.ts",
     "test:db": "tsx --test scripts/db-schema.test.ts scripts/menu-sync-pulse.db.test.ts scripts/skip-pact.db.test.ts"
   },
   "dependencies": {
