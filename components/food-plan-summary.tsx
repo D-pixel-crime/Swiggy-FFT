@@ -155,7 +155,7 @@ function FoodPlanSummaryBody({
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-1.5 pl-6">
+                    <div className="flex items-center justify-between gap-2 pl-6">
                       <div className="inline-flex items-center rounded-lg border border-cream-300 bg-cream-50">
                         <button
                           type="button"
@@ -200,6 +200,12 @@ function FoodPlanSummaryBody({
                           <Plus className="h-3 w-3" aria-hidden="true" />
                         </button>
                       </div>
+                      <Link
+                        href={`/student?meal=dinner&restaurantId=${encodeURIComponent(item.restaurantId)}&itemId=${encodeURIComponent(item.itemId)}#food-plan`}
+                        className="text-[11px] font-semibold text-accent-600 hover:underline"
+                      >
+                        Use in Food plan
+                      </Link>
                     </div>
                   </li>
                 ))}

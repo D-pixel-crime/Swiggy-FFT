@@ -96,3 +96,17 @@ export {
   type SessionStorageLike,
   type StoredFoodPlanEnvelope,
 } from "./food-plan";
+export {
+  FOOD_GROUPING_RULE_DESCRIPTION,
+  FOOD_INTENT_MAX_QUANTITY,
+  FOOD_INTENT_MIN_QUANTITY,
+  buildGroupSlotProposal,
+  type FoodIntentDTO,
+  type GroupBatchSummary,
+  type GroupCoordinationItemInput,
+  type GroupCoordinationKind,
+  type GroupCoordinationSummary,
+  type GroupMenuItemAggregate,
+  type GroupRestaurantAggregate,
+  type GroupSlotProposal,
+} from "./food-intent";

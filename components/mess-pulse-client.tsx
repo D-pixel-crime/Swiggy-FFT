@@ -26,9 +26,14 @@ import {
   type PulseReason,
 } from "@/lib/domain";
 import type { DemoStudentProfile } from "@/lib/server/demo-context";
+import type { FoodPlanViewDTO } from "@/lib/server/food-intent-service";
 import type { MealPulseViewDTO } from "@/lib/server/mess-pulse-service";
 import type { SkipPactViewDTO } from "@/lib/server/skip-pact-service";
 import { CategoryTag, DietBadge } from "@/components/diet-badge";
+import {
+  FoodIntentPanel,
+  type FoodPlanCatalogRestaurant,
+} from "@/components/food-intent-panel";
 import { SkipPactPanel } from "@/components/skip-pact-panel";
 
 interface MessPulseClientProps {
@@ -38,6 +43,9 @@ interface MessPulseClientProps {
   availableDinnerDates: string[];
   initialPulse: MealPulseViewDTO;
   initialSkipPact: SkipPactViewDTO;
+  initialFoodPlan: FoodPlanViewDTO;
+  foodCatalog: FoodPlanCatalogRestaurant[];
+  preselectedFoodSelection?: { restaurantId: string; itemId: string } | null;
   databaseUnavailable?: boolean;
 }
 
@@ -97,6 +105,9 @@ export function MessPulseClient({
   availableDinnerDates,
   initialPulse,
   initialSkipPact,
+  initialFoodPlan,
+  foodCatalog,
+  preselectedFoodSelection = null,
   databaseUnavailable = false,
 }: MessPulseClientProps) {
   const router = useRouter();
@@ -110,10 +121,12 @@ export function MessPulseClient({
   const [selectedMeal, setSelectedMeal] = useState<MealType>(initialPulse.mealType);
   const [pulse, setPulse] = useState<MealPulseViewDTO>(initialPulse);
   const [skipPact, setSkipPact] = useState<SkipPactViewDTO>(initialSkipPact);
+  const [foodPlan, setFoodPlan] = useState<FoodPlanViewDTO>(initialFoodPlan);
 
   // Loading & error states for meal/student fetching
   const [isLoadingMeal, setIsLoadingMeal] = useState(false);
   const [isLoadingSkipPact, setIsLoadingSkipPact] = useState(false);
+  const [isLoadingFoodPlan, setIsLoadingFoodPlan] = useState(false);
   const [isSwitchingStudent, setIsSwitchingStudent] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(
     databaseUnavailable
@@ -123,6 +136,11 @@ export function MessPulseClient({
   const [skipPactLoadError, setSkipPactLoadError] = useState<string | null>(
     databaseUnavailable
       ? "Database connection is unavailable. Connect Postgres to load or save Skip Pacts."
+      : null,
+  );
+  const [foodPlanLoadError, setFoodPlanLoadError] = useState<string | null>(
+    databaseUnavailable
+      ? "Database connection is unavailable. Connect Postgres to load or save food intents."
       : null,
   );
 
@@ -150,10 +168,15 @@ export function MessPulseClient({
     setComment(nextPulse.studentRating?.comment ?? "");
   };
 
+  const [hasInteractedWithFilters, setHasInteractedWithFilters] = useState(false);
+
   useEffect(() => {
+    if (!hasInteractedWithFilters && preselectedFoodSelection) {
+      return;
+    }
     const query = `?date=${encodeURIComponent(selectedDate)}&meal=${encodeURIComponent(selectedMeal)}`;
     router.replace(`/student${query}`, { scroll: false });
-  }, [selectedDate, selectedMeal, router]);
+  }, [selectedDate, selectedMeal, router, hasInteractedWithFilters, preselectedFoodSelection]);
 
   const fetchMealPulse = async (date: string, meal: MealType) => {
     setIsLoadingMeal(true);
@@ -230,31 +253,75 @@ export function MessPulseClient({
     }
   };
 
+  const fetchFoodPlan = async (date: string) => {
+    setIsLoadingFoodPlan(true);
+    setFoodPlanLoadError(null);
+
+    try {
+      const response = await fetch(
+        `/api/food-intents?date=${encodeURIComponent(date)}&meal=dinner`,
+        { cache: "no-store" },
+      );
+      const data = (await response.json()) as {
+        error?: string;
+        activeStudent?: DemoStudentProfile | null;
+        availableDinnerDates?: string[];
+        foodPlan?: FoodPlanViewDTO;
+      };
+
+      if (!response.ok || !data.foodPlan) {
+        setFoodPlanLoadError(data.error ?? "Failed to load food plan.");
+        return;
+      }
+
+      if (data.activeStudent) {
+        setActiveStudent(data.activeStudent);
+      }
+      if (data.availableDinnerDates) {
+        setDinnerDates(data.availableDinnerDates);
+      }
+      setFoodPlan(data.foodPlan);
+    } catch {
+      setFoodPlanLoadError(
+        "Could not reach the food plan endpoint. Please retry.",
+      );
+    } finally {
+      setIsLoadingFoodPlan(false);
+    }
+  };
+
   const handleSelectDate = (date: string) => {
+    setHasInteractedWithFilters(true);
     setSelectedDate(date);
     void fetchMealPulse(date, selectedMeal);
     void fetchSkipPact(date);
+    void fetchFoodPlan(date);
   };
 
   const handleSelectMeal = (meal: MealType) => {
+    setHasInteractedWithFilters(true);
     setSelectedMeal(meal);
     void fetchMealPulse(selectedDate, meal);
     if (meal === "dinner") {
       void fetchSkipPact(selectedDate);
+      void fetchFoodPlan(selectedDate);
     }
   };
 
   const handleSelectDinnerDate = (date: string) => {
+    setHasInteractedWithFilters(true);
     setSelectedDate(date);
     setSelectedMeal("dinner");
     void fetchMealPulse(date, "dinner");
     void fetchSkipPact(date);
+    void fetchFoodPlan(date);
   };
 
   const handleSwitchStudent = async (profileCode: string) => {
     setIsSwitchingStudent(true);
     setLoadError(null);
     setSkipPactLoadError(null);
+    setFoodPlanLoadError(null);
     setFormError(null);
     setSubmitBanner(null);
 
@@ -276,6 +343,7 @@ export function MessPulseClient({
       await Promise.all([
         fetchMealPulse(selectedDate, selectedMeal),
         fetchSkipPact(selectedDate),
+        fetchFoodPlan(selectedDate),
       ]);
     } catch {
       setLoadError("Could not reach the session endpoint. Please retry.");
@@ -537,13 +605,22 @@ export function MessPulseClient({
                       : `${skipPact.commitmentSummary.totalCommitted} ${skipPact.commitmentSummary.totalCommitted === 1 ? "student" : "students"} committed for ${formatShortDate(selectedDate)} dinner.`}
               </span>
             </div>
-            <a
-              href="#skip-pact"
-              className="inline-flex items-center gap-1 font-semibold text-accent-600 hover:underline"
-            >
-              Go to Skip Pact
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="#skip-pact"
+                className="inline-flex items-center gap-1 font-semibold text-accent-600 hover:underline"
+              >
+                Skip Pact
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+              <a
+                href="#food-plan"
+                className="inline-flex items-center gap-1 font-semibold text-charcoal-800 hover:text-accent-600 hover:underline"
+              >
+                Food plan
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cream-300 bg-cream-100/80 px-3.5 py-2.5 text-xs text-charcoal-600">
@@ -1006,8 +1083,8 @@ export function MessPulseClient({
           </section>
 
           <p className="rounded-xl border border-cream-300 bg-cream-50/70 px-4 py-3 text-xs text-charcoal-500">
-            Ratings are counted once per student per date and meal. Restaurant discovery,
-            food intents, Swiggy ordering, rider simulation, and final forecasting remain deferred.
+            Ratings are counted once per student per date and meal. Live Swiggy ordering,
+            checkout, rider simulation, and final forecasting remain deferred.
           </p>
         </div>
       </div>
@@ -1026,6 +1103,33 @@ export function MessPulseClient({
           onSelectDinnerDate={handleSelectDinnerDate}
           onSkipPactUpdated={(nextView, nextStudent) => {
             setSkipPact(nextView);
+            if (nextStudent) {
+              setActiveStudent(nextStudent);
+            }
+            void fetchFoodPlan(selectedDate);
+          }}
+        />
+      )}
+
+      {/* Group Food Plan & Coordination Summary (Dinner-only) */}
+      {selectedMeal === "dinner" && (
+        <FoodIntentPanel
+          activeStudent={activeStudent}
+          selectedDate={selectedDate}
+          availableDinnerDates={dinnerDates}
+          foodPlan={foodPlan}
+          catalog={foodCatalog}
+          preselectedSelection={preselectedFoodSelection}
+          isLoading={isLoadingFoodPlan}
+          loadError={foodPlanLoadError}
+          databaseUnavailable={databaseUnavailable}
+          onRetry={() => void fetchFoodPlan(selectedDate)}
+          onSelectDinnerDate={handleSelectDinnerDate}
+          onFoodPlanUpdated={(nextFoodPlan, nextSkipPact, nextStudent) => {
+            setFoodPlan(nextFoodPlan);
+            if (nextSkipPact) {
+              setSkipPact(nextSkipPact);
+            }
             if (nextStudent) {
               setActiveStudent(nextStudent);
             }

@@ -89,13 +89,21 @@ export function RestaurantMenuClient({
     <div className="space-y-6">
       {/* Top breadcrumb & actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/discover"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-charcoal-600 transition-colors hover:text-accent-600"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          Back to demo restaurants
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/discover"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-charcoal-600 transition-colors hover:text-accent-600"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            Back to demo restaurants
+          </Link>
+          <Link
+            href="/student?meal=dinner#food-plan"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-accent-600 transition-colors hover:underline"
+          >
+            Back to Food plan
+          </Link>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {activeStudent && (
@@ -413,6 +421,14 @@ export function RestaurantMenuClient({
                                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   </button>
                                 </div>
+                              )}
+                              {!isUnavailable && (
+                                <Link
+                                  href={`/student?meal=dinner&restaurantId=${encodeURIComponent(restaurant.id)}&itemId=${encodeURIComponent(item.id)}#food-plan`}
+                                  className="inline-flex items-center justify-center rounded-xl border border-cream-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-charcoal-800 transition-colors hover:border-accent-400 hover:text-accent-600"
+                                >
+                                  Plan for dinner
+                                </Link>
                               )}
                             </div>
                           </div>

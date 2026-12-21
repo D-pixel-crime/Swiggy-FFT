@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { MessPulseClient } from "@/components/mess-pulse-client";
+import type { FoodPlanCatalogRestaurant } from "@/components/food-intent-panel";
 import { getPool, isDatabaseConfigured } from "@/lib/db";
 import {
   MEAL_TYPES,
@@ -7,11 +8,17 @@ import {
   isValidIsoDate,
   type MealType,
 } from "@/lib/domain";
+import { getFoodProvider } from "@/lib/integrations/food-provider";
 import {
   listDemoStudents,
   resolveActiveDemoStudent,
   type DemoStudentProfile,
 } from "@/lib/server/demo-context";
+import {
+  getFoodPlanViewFromClient,
+  validateFoodSelectionWithProvider,
+  type FoodPlanViewDTO,
+} from "@/lib/server/food-intent-service";
 import { getActiveMenuFromClient } from "@/lib/server/menu-sync-service";
 import {
   getMealPulseFromClient,
@@ -30,7 +37,12 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 interface StudentPageProps {
-  searchParams: Promise<{ date?: string; meal?: string }>;
+  searchParams: Promise<{
+    date?: string;
+    meal?: string;
+    restaurantId?: string;
+    itemId?: string;
+  }>;
 }
 
 export default async function StudentPage({ searchParams }: StudentPageProps) {
@@ -45,6 +57,57 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
     params.meal && (MEAL_TYPES as readonly string[]).includes(params.meal.trim())
       ? (params.meal.trim() as MealType)
       : "dinner";
+
+  const provider = getFoodProvider();
+  let foodCatalog: FoodPlanCatalogRestaurant[] = [];
+  let preselectedSelection: { restaurantId: string; itemId: string } | null =
+    null;
+
+  try {
+    const searchResult = await provider.searchRestaurants({});
+    const menus = await Promise.all(
+      searchResult.restaurants.map((rest) =>
+        provider.getRestaurantMenu(rest.id),
+      ),
+    );
+    foodCatalog = menus
+      .map((menu) => ({
+        id: menu.restaurant.id,
+        name: menu.restaurant.name,
+        items: menu.categories.flatMap((category) =>
+          category.items
+            .filter((item) => item.isAvailable)
+            .map((item) => ({
+              id: item.id,
+              name: item.name,
+              pricePaise: item.pricePaise,
+              priceLabel: item.priceLabel,
+              dietary: item.dietary,
+            })),
+        ),
+      }))
+      .filter((entry) => entry.items.length > 0);
+  } catch {
+    foodCatalog = [];
+  }
+
+  if (
+    typeof params.restaurantId === "string" &&
+    typeof params.itemId === "string"
+  ) {
+    try {
+      const validated = await validateFoodSelectionWithProvider(provider, {
+        restaurantId: params.restaurantId.trim(),
+        itemId: params.itemId.trim(),
+      });
+      preselectedSelection = {
+        restaurantId: validated.restaurant.id,
+        itemId: validated.item.id,
+      };
+    } catch {
+      preselectedSelection = null;
+    }
+  }
 
   let activeStudent: DemoStudentProfile | null = null;
   let students: DemoStudentProfile[] = [];
@@ -90,6 +153,16 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
     },
   };
 
+  let initialFoodPlan: FoodPlanViewDTO = {
+    mealDate: defaultDate,
+    mealType: "dinner",
+    hasPublishedDinnerMenu: false,
+    intent: null,
+    activeSkipPactSlot: null,
+    activeSkipPactStatus: null,
+    groupSummary: null,
+  };
+
   if (isDatabaseConfigured()) {
     try {
       const pool = getPool();
@@ -110,7 +183,7 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
       const selectedDate =
         requestedDate ?? availableDates[0] ?? "2026-12-21";
 
-      const [pulseView, skipPactView] = await Promise.all([
+      const [pulseView, skipPactView, foodPlanView] = await Promise.all([
         getMealPulseFromClient(pool, {
           studentUserId: activeStudent?.id ?? null,
           mealDate: selectedDate,
@@ -120,10 +193,17 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
           studentUserId: activeStudent?.id ?? null,
           mealDate: selectedDate,
         }),
+        getFoodPlanViewFromClient(pool, {
+          student: activeStudent
+            ? { id: activeStudent.id, hostelBlock: activeStudent.hostelBlock }
+            : null,
+          mealDate: selectedDate,
+        }),
       ]);
 
       initialPulse = pulseView;
       initialSkipPact = skipPactView;
+      initialFoodPlan = foodPlanView;
     } catch {
       databaseUnavailable = true;
     }
@@ -139,6 +219,9 @@ export default async function StudentPage({ searchParams }: StudentPageProps) {
       availableDinnerDates={availableDinnerDates}
       initialPulse={initialPulse}
       initialSkipPact={initialSkipPact}
+      initialFoodPlan={initialFoodPlan}
+      foodCatalog={foodCatalog}
+      preselectedFoodSelection={preselectedSelection}
       databaseUnavailable={databaseUnavailable}
     />
   );
