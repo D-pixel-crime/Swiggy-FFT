@@ -69,7 +69,7 @@ export function FoodDiscoveryClient({
   initialError = null,
 }: FoodDiscoveryClientProps) {
   const router = useRouter();
-  const { summary } = useFoodPlan();
+  const { summary, isHydrated } = useFoodPlan();
 
   const [activeStudent, setActiveStudent] = useState<DemoStudentProfile | null>(
     initialStudent,
@@ -217,11 +217,13 @@ export function FoodDiscoveryClient({
   );
 
   const planCountByRestaurant = new Map<string, number>();
-  for (const group of summary.groups) {
-    planCountByRestaurant.set(
-      group.restaurantId,
-      group.items.reduce((acc, item) => acc + item.quantity, 0),
-    );
+  if (isHydrated) {
+    for (const group of summary.groups) {
+      planCountByRestaurant.set(
+        group.restaurantId,
+        group.items.reduce((acc, item) => acc + item.quantity, 0),
+      );
+    }
   }
 
   const featuredTags = result.availableTags.slice(0, MAX_TAG_CHIPS);

@@ -2,15 +2,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   EMPTY_FOOD_PLAN,
+  FOOD_PLAN_STORAGE_KEY,
+  FOOD_PLAN_STORAGE_VERSION,
   FoodProviderValidationError,
   MAX_FOOD_PLAN_ITEM_QUANTITY,
   MenuItemNotFoundError,
   RestaurantNotFoundError,
   addItemToPlan,
+  clearFoodPlanFromStorage,
+  createFoodPlanStore,
   decrementItemInPlan,
   getPlanItemQuantity,
+  loadFoodPlanFromStorage,
+  parseStoredFoodPlan,
   removeItemFromPlan,
+  saveFoodPlanToStorage,
   summarizeFoodPlan,
+  type SessionStorageLike,
 } from "../lib/domain";
 import { DemoFoodProvider } from "../lib/integrations/demo-food-provider";
 import {
@@ -257,4 +265,198 @@ test("food plan helpers handle add, increment, cap, unavailable blocking, decrem
     getPlanItemQuantity(capped, menu1.restaurant.id, bowl.id),
     MAX_FOOD_PLAN_ITEM_QUANTITY,
   );
+});
+
+function createMemoryStorage() {
+  const map = new Map<string, string>();
+  const ops: string[] = [];
+  const storage: SessionStorageLike = {
+    getItem(key) {
+      ops.push(`get:${key}`);
+      return map.has(key) ? map.get(key)! : null;
+    },
+    setItem(key, value) {
+      ops.push(`set:${key}`);
+      map.set(key, value);
+    },
+    removeItem(key) {
+      ops.push(`remove:${key}`);
+      map.delete(key);
+    },
+  };
+  return { storage, map, ops };
+}
+
+test("parseStoredFoodPlan restores valid plans and rejects malformed JSON or invalid envelopes", () => {
+  assert.deepEqual(parseStoredFoodPlan(null), EMPTY_FOOD_PLAN);
+  assert.deepEqual(parseStoredFoodPlan("   "), EMPTY_FOOD_PLAN);
+  assert.deepEqual(parseStoredFoodPlan("{bad json"), EMPTY_FOOD_PLAN);
+  assert.deepEqual(parseStoredFoodPlan("[]"), EMPTY_FOOD_PLAN);
+  assert.deepEqual(
+    parseStoredFoodPlan(JSON.stringify({ version: 99, items: [] })),
+    EMPTY_FOOD_PLAN,
+  );
+  assert.deepEqual(
+    parseStoredFoodPlan(
+      JSON.stringify({ version: FOOD_PLAN_STORAGE_VERSION, items: "not-array" }),
+    ),
+    EMPTY_FOOD_PLAN,
+  );
+
+  const valid = parseStoredFoodPlan(
+    JSON.stringify({
+      version: FOOD_PLAN_STORAGE_VERSION,
+      items: [
+        {
+          restaurantId: "fixture-rest-001",
+          restaurantName: "Campus Bowl Kitchen (Demo)",
+          itemId: "fixture-item-101",
+          itemName: "Paneer Tikka Rice Bowl",
+          pricePaise: 21950,
+          priceLabel: "stale label ignored",
+          dietary: "veg",
+          quantity: 2,
+          isAvailable: true,
+        },
+      ],
+    }),
+  );
+
+  assert.equal(valid.items.length, 1);
+  assert.equal(valid.items[0]?.pricePaise, 21950);
+  assert.equal(valid.items[0]?.priceLabel, "₹219.50");
+  assert.equal(valid.items[0]?.quantity, 2);
+});
+
+test("parseStoredFoodPlan safely filters out invalid IDs, names, prices, quantities, dietary, and unavailable entries", () => {
+  const baseItem = {
+    restaurantId: "fixture-rest-001",
+    restaurantName: "Campus Bowl Kitchen (Demo)",
+    itemId: "fixture-item-101",
+    itemName: "Paneer Tikka Rice Bowl",
+    pricePaise: 21900,
+    priceLabel: "₹219",
+    dietary: "veg",
+    quantity: 1,
+    isAvailable: true,
+  };
+
+  const restored = parseStoredFoodPlan(
+    JSON.stringify({
+      version: FOOD_PLAN_STORAGE_VERSION,
+      items: [
+        null,
+        { ...baseItem, restaurantId: "../bad" },
+        { ...baseItem, itemId: "bad id!" },
+        { ...baseItem, itemName: "   " },
+        { ...baseItem, restaurantName: "" },
+        { ...baseItem, pricePaise: -100 },
+        { ...baseItem, pricePaise: 12.5 },
+        { ...baseItem, pricePaise: "21900" },
+        { ...baseItem, quantity: 0 },
+        { ...baseItem, quantity: -2 },
+        { ...baseItem, quantity: 2.5 },
+        { ...baseItem, quantity: MAX_FOOD_PLAN_ITEM_QUANTITY + 1 },
+        { ...baseItem, dietary: "vegan" },
+        { ...baseItem, isAvailable: false },
+        // Valid item kept
+        baseItem,
+        // Duplicate matching price merges quantity
+        { ...baseItem, quantity: 3 },
+        // Duplicate conflicting price is rejected
+        { ...baseItem, pricePaise: 99900, quantity: 2 },
+      ],
+    }),
+  );
+
+  assert.equal(restored.items.length, 1);
+  assert.equal(restored.items[0]?.quantity, 4);
+  assert.equal(restored.items[0]?.pricePaise, 21900);
+});
+
+test("createFoodPlanStore restores without overwriting, persists mutations, isolates tabs, and clears storage", async () => {
+  const menu1 = await getRestaurantMenuWithProvider(provider, "fixture-rest-001");
+  const menu3 = await getRestaurantMenuWithProvider(provider, "fixture-rest-003");
+  const bowl = menu1.categories[0]!.items[0]!;
+  const thali = menu3.categories[0]!.items[0]!;
+
+  // Seed storage as if user added an item before refreshing.
+  const tabA = createMemoryStorage();
+  const seededState = addItemToPlan(EMPTY_FOOD_PLAN, menu1.restaurant, bowl);
+  saveFoodPlanToStorage(tabA.storage, seededState);
+  tabA.ops.length = 0;
+
+  const storeA = createFoodPlanStore(() => tabA.storage);
+
+  // Server snapshot never touches storage and reports unhydrated.
+  const serverSnap = storeA.getServerSnapshot();
+  assert.equal(serverSnap.isHydrated, false);
+  assert.equal(serverSnap.state.items.length, 0);
+  assert.equal(tabA.ops.length, 0);
+
+  // Client snapshot restores saved plan without overwriting storage.
+  const hydratedSnap = storeA.getSnapshot();
+  assert.equal(hydratedSnap.isHydrated, true);
+  assert.equal(hydratedSnap.state.items.length, 1);
+  assert.equal(hydratedSnap.state.items[0]?.itemId, bowl.id);
+  assert.deepEqual(tabA.ops, [`get:${FOOD_PLAN_STORAGE_KEY}`]);
+
+  // Separate tab remains isolated.
+  const tabB = createMemoryStorage();
+  const storeB = createFoodPlanStore(() => tabB.storage);
+  assert.equal(storeB.getSnapshot().state.items.length, 0);
+
+  // Add, increment, decrement, and remove persist to sessionStorage.
+  storeA.addItem(menu3.restaurant, thali);
+  storeA.addItem(menu1.restaurant, bowl);
+  const afterAdd = loadFoodPlanFromStorage(tabA.storage);
+  assert.equal(summarizeFoodPlan(afterAdd).totalQuantity, 3);
+
+  storeA.decrementItem(menu1.restaurant.id, bowl.id);
+  const afterDecrement = loadFoodPlanFromStorage(tabA.storage);
+  assert.equal(getPlanItemQuantity(afterDecrement, menu1.restaurant.id, bowl.id), 1);
+
+  storeA.removeItem(menu3.restaurant.id, thali.id);
+  const afterRemove = loadFoodPlanFromStorage(tabA.storage);
+  assert.equal(afterRemove.items.length, 1);
+
+  // Clear removes both in-memory state and sessionStorage key.
+  storeA.clearPlan();
+  assert.equal(storeA.getSnapshot().state.items.length, 0);
+  assert.equal(tabA.map.has(FOOD_PLAN_STORAGE_KEY), false);
+
+  // Simulating reload after clear stays empty.
+  const reloadedA = createFoodPlanStore(() => tabA.storage);
+  assert.equal(reloadedA.getSnapshot().state.items.length, 0);
+});
+
+test("food plan storage helpers fall back gracefully when sessionStorage is unavailable or throws", async () => {
+  const menu1 = await getRestaurantMenuWithProvider(provider, "fixture-rest-001");
+  const bowl = menu1.categories[0]!.items[0]!;
+
+  assert.deepEqual(loadFoodPlanFromStorage(null), EMPTY_FOOD_PLAN);
+  saveFoodPlanToStorage(null, EMPTY_FOOD_PLAN);
+  clearFoodPlanFromStorage(null);
+
+  const throwingStorage: SessionStorageLike = {
+    getItem() {
+      throw new Error("SecurityError");
+    },
+    setItem() {
+      throw new Error("QuotaExceededError");
+    },
+    removeItem() {
+      throw new Error("SecurityError");
+    },
+  };
+
+  const store = createFoodPlanStore(() => throwingStorage);
+  assert.equal(store.getSnapshot().isHydrated, true);
+  assert.equal(store.getSnapshot().state.items.length, 0);
+
+  // In-memory operations still succeed without throwing.
+  store.addItem(menu1.restaurant, bowl);
+  assert.equal(store.getSnapshot().state.items.length, 1);
+  store.clearPlan();
+  assert.equal(store.getSnapshot().state.items.length, 0);
 });

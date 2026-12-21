@@ -86,7 +86,7 @@ export function RestaurantMenuClient({
   };
 
   return (
-    <div className="space-y-6 pb-24 lg:pb-0">
+    <div className="space-y-6">
       {/* Top breadcrumb & actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link

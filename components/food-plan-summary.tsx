@@ -18,50 +18,85 @@ import { FoodDietaryMarker } from "./food-dietary-badge";
 import { useFoodPlan } from "./food-plan-context";
 
 interface FoodPlanSummaryProps {
-  /** Compact variant highlights the summary cleanly on the discovery page. */
+  /**
+   * "sidebar" renders the sticky desktop sidebar on restaurant menu pages.
+   * "inline" renders a desktop-only summary card on the discovery page when items exist.
+   * Mobile always uses the single shared MobileFoodPlanBar from DiscoverLayout.
+   */
   variant?: "sidebar" | "inline";
 }
 
-export function FoodPlanSummary({ variant = "sidebar" }: FoodPlanSummaryProps) {
-  const { summary, addItem, decrementItem, removeItem, clearPlan } = useFoodPlan();
-  const [mobileExpanded, setMobileExpanded] = useState(false);
+function FoodPlanSummaryBody({
+  showHeader = true,
+  onAfterEmpty,
+}: {
+  showHeader?: boolean;
+  onAfterEmpty?: () => void;
+}) {
+  const { summary, isHydrated, addItem, decrementItem, removeItem, clearPlan } =
+    useFoodPlan();
 
   const isEmpty = summary.totalQuantity === 0;
 
-  const content = (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cream-300 bg-accent-soft text-accent-600">
-            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="text-sm font-semibold text-charcoal-900">
-              Temporary Food Plan
-            </h2>
-            <p className="text-[11px] text-charcoal-500">
-              {isEmpty
-                ? "No items selected yet"
-                : `${summary.totalQuantity} ${summary.totalQuantity === 1 ? "item" : "items"} · ${summary.restaurantCount} ${summary.restaurantCount === 1 ? "place" : "places"}`}
-            </p>
+  if (!isHydrated) {
+    return (
+      <div className="space-y-3" aria-busy="true" aria-label="Restoring food plan">
+        {showHeader && (
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cream-300 bg-cream-100 text-charcoal-500">
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="space-y-1.5">
+              <div className="skeleton-shimmer h-3.5 w-32 rounded" />
+              <div className="skeleton-shimmer h-3 w-24 rounded" />
+            </div>
           </div>
-        </div>
-
-        {!isEmpty && (
-          <button
-            type="button"
-            onClick={clearPlan}
-            className="rounded-lg border border-cream-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-charcoal-600 transition-colors hover:border-red-300 hover:text-red-700"
-          >
-            Clear
-          </button>
         )}
+        <div className="skeleton-shimmer h-16 w-full rounded-xl" />
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {showHeader && (
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cream-300 bg-accent-soft text-accent-600">
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-charcoal-900">
+                Temporary Food Plan
+              </h2>
+              <p className="text-[11px] text-charcoal-500">
+                {isEmpty
+                  ? "No items selected yet"
+                  : `${summary.totalQuantity} ${summary.totalQuantity === 1 ? "item" : "items"} · ${summary.restaurantCount} ${summary.restaurantCount === 1 ? "place" : "places"}`}
+              </p>
+            </div>
+          </div>
+
+          {!isEmpty && (
+            <button
+              type="button"
+              onClick={() => {
+                clearPlan();
+                onAfterEmpty?.();
+              }}
+              className="rounded-lg border border-cream-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-charcoal-600 transition-colors hover:border-red-300 hover:text-red-700"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
 
       {isEmpty ? (
         <div className="rounded-xl border border-dashed border-cream-300 bg-cream-100/70 px-3.5 py-5 text-center text-xs leading-relaxed text-charcoal-500">
           Pick items from any demo restaurant menu to sketch a temporary dinner
-          or snack plan. Resets when you reload this page.
+          or snack plan. Saved in this browser tab until you clear it or close
+          the tab.
         </div>
       ) : (
         <div className="space-y-3">
@@ -105,7 +140,14 @@ export function FoodPlanSummary({ variant = "sidebar" }: FoodPlanSummaryProps) {
                       </div>
                       <button
                         type="button"
-                        onClick={() => removeItem(item.restaurantId, item.itemId)}
+                        onClick={() => {
+                          const willBeEmpty =
+                            summary.totalQuantity === item.quantity;
+                          removeItem(item.restaurantId, item.itemId);
+                          if (willBeEmpty) {
+                            onAfterEmpty?.();
+                          }
+                        }}
                         aria-label={`Remove ${item.itemName} from plan`}
                         className="rounded-md p-1 text-charcoal-500 transition-colors hover:bg-red-50 hover:text-red-700"
                       >
@@ -117,9 +159,13 @@ export function FoodPlanSummary({ variant = "sidebar" }: FoodPlanSummaryProps) {
                       <div className="inline-flex items-center rounded-lg border border-cream-300 bg-cream-50">
                         <button
                           type="button"
-                          onClick={() =>
-                            decrementItem(item.restaurantId, item.itemId)
-                          }
+                          onClick={() => {
+                            const willBeEmpty = summary.totalQuantity === 1;
+                            decrementItem(item.restaurantId, item.itemId);
+                            if (willBeEmpty) {
+                              onAfterEmpty?.();
+                            }
+                          }}
                           aria-label={`Decrease quantity of ${item.itemName}`}
                           className="inline-flex h-7 w-7 items-center justify-center text-charcoal-700 transition-colors hover:bg-cream-200"
                         >
@@ -173,78 +219,145 @@ export function FoodPlanSummary({ variant = "sidebar" }: FoodPlanSummaryProps) {
       )}
 
       <p className="text-[11px] leading-relaxed text-charcoal-500">
-        Planning only &mdash; held in memory for this tab. No checkout, payment,
-        or order placement is enabled.
+        Planning only &mdash; saved in this browser tab session. No checkout,
+        payment, or order placement is enabled.
       </p>
     </div>
   );
+}
+
+export function FoodPlanSummary({ variant = "sidebar" }: FoodPlanSummaryProps) {
+  const { summary, isHydrated } = useFoodPlan();
 
   if (variant === "inline") {
+    if (!isHydrated || summary.totalQuantity === 0) {
+      return null;
+    }
+
     return (
       <section
         aria-label="Temporary food plan"
-        className="rounded-2xl border border-cream-300 bg-cream-50 p-4 shadow-xs sm:p-5"
+        className="hidden rounded-2xl border border-cream-300 bg-cream-50 p-4 shadow-xs sm:p-5 lg:block"
       >
-        {content}
+        <FoodPlanSummaryBody />
       </section>
     );
   }
 
   return (
-    <>
-      {/* Desktop sticky sidebar */}
-      <aside
-        aria-label="Temporary food plan"
-        className="hidden lg:sticky lg:top-24 lg:block lg:self-start"
-      >
-        <div className="rounded-2xl border border-cream-300 bg-cream-50 p-5 shadow-xs">
-          {content}
-        </div>
-      </aside>
+    <aside
+      aria-label="Temporary food plan"
+      className="hidden lg:sticky lg:top-24 lg:block lg:self-start"
+    >
+      <div className="rounded-2xl border border-cream-300 bg-cream-50 p-5 shadow-xs">
+        <FoodPlanSummaryBody />
+      </div>
+    </aside>
+  );
+}
 
-      {/* Mobile collapsible bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-charcoal-800 bg-cream-50/95 shadow-lg backdrop-blur lg:hidden">
+/**
+ * Single shared persistent mobile bottom Food Plan bar mounted in DiscoverLayout.
+ * Stays mounted across /discover and /discover/[restaurantId] navigation so the
+ * student always sees their active temporary selection while scrolling.
+ */
+export function MobileFoodPlanBar() {
+  const { summary, isHydrated } = useFoodPlan();
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+
+  const hasItems = isHydrated && summary.totalQuantity > 0;
+  const isExpanded = hasItems && mobileExpanded;
+
+  if (!hasItems) {
+    return null;
+  }
+
+  return (
+    <>
+      {isExpanded && (
+        <button
+          type="button"
+          aria-label="Collapse temporary food plan"
+          onClick={() => setMobileExpanded(false)}
+          className="fixed inset-0 z-30 bg-charcoal-950/35 lg:hidden"
+        />
+      )}
+
+      <section
+        aria-label="Mobile temporary food plan bar"
+        data-testid="mobile-food-plan-bar"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-charcoal-800 bg-cream-50/95 pb-[env(safe-area-inset-bottom)] shadow-lg backdrop-blur lg:hidden"
+      >
         <button
           type="button"
           onClick={() => setMobileExpanded((prev) => !prev)}
-          aria-expanded={mobileExpanded}
+          aria-expanded={isExpanded}
+          aria-controls="mobile-food-plan-panel"
           className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
         >
-          <span className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-500 text-white">
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-500 text-white">
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             </span>
-            <span>
-              <span className="block text-xs font-semibold text-charcoal-900">
-                {isEmpty
-                  ? "Food plan is empty"
-                  : `${summary.totalQuantity} ${summary.totalQuantity === 1 ? "item" : "items"} in plan`}
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-semibold text-charcoal-900">
+                {summary.totalQuantity}{" "}
+                {summary.totalQuantity === 1 ? "item" : "items"} in plan
               </span>
               <span className="block text-[11px] text-charcoal-500">
-                Prototype demo data &middot; temporary only
+                {isExpanded ? "Tap to collapse" : "Tap to view or edit"} &middot;
+                Prototype demo data
               </span>
             </span>
           </span>
-          <span className="flex items-center gap-2">
-            {!isEmpty && (
-              <span className="text-sm font-semibold tabular-nums text-charcoal-900">
-                {summary.totalPriceLabel}
-              </span>
-            )}
-            {mobileExpanded ? (
-              <ChevronDown className="h-4 w-4 text-charcoal-600" aria-hidden="true" />
+          <span className="flex shrink-0 items-center gap-2">
+            <span className="text-sm font-semibold tabular-nums text-charcoal-900">
+              {summary.totalPriceLabel}
+            </span>
+            {isExpanded ? (
+              <ChevronDown
+                className="h-4 w-4 text-charcoal-600"
+                aria-hidden="true"
+              />
             ) : (
-              <ChevronUp className="h-4 w-4 text-charcoal-600" aria-hidden="true" />
+              <ChevronUp
+                className="h-4 w-4 text-charcoal-600"
+                aria-hidden="true"
+              />
             )}
           </span>
         </button>
 
-        {mobileExpanded && (
-          <div className="max-h-[65vh] overflow-y-auto border-t border-cream-300 px-4 py-4">
-            {content}
+        {isExpanded && (
+          <div
+            id="mobile-food-plan-panel"
+            className="max-h-[min(65dvh,32rem)] overflow-y-auto overscroll-contain border-t border-cream-300 px-4 py-4"
+          >
+            <FoodPlanSummaryBody onAfterEmpty={() => setMobileExpanded(false)} />
           </div>
         )}
-      </div>
+      </section>
+    </>
+  );
+}
+
+/**
+ * Shared chrome mounted once inside app/discover/layout.tsx so both /discover
+ * and /discover/[restaurantId] receive consistent mobile bottom clearance and
+ * share the exact same persistent MobileFoodPlanBar instance.
+ */
+export function FoodPlanLayoutChrome({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { summary, isHydrated } = useFoodPlan();
+  const hasMobileBar = isHydrated && summary.totalQuantity > 0;
+
+  return (
+    <>
+      <div className={hasMobileBar ? "pb-24 lg:pb-0" : ""}>{children}</div>
+      <MobileFoodPlanBar />
     </>
   );
 }

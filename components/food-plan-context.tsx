@@ -6,23 +6,35 @@ import {
   useContext,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
-  EMPTY_FOOD_PLAN,
-  addItemToPlan,
-  decrementItemInPlan,
+  createFoodPlanStore,
   getPlanItemQuantity,
-  removeItemFromPlan,
   summarizeFoodPlan,
   type FoodPlanState,
   type FoodPlanSummary,
   type MenuItem,
   type Restaurant,
+  type SessionStorageLike,
 } from "@/lib/domain";
+
+function getBrowserSessionStorage(): SessionStorageLike | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
 
 interface FoodPlanContextValue {
   state: FoodPlanState;
   summary: FoodPlanSummary;
+  isHydrated: boolean;
   addItem: (
     restaurant: Pick<Restaurant, "id" | "name">,
     item: Pick<
@@ -45,11 +57,20 @@ interface FoodPlanContextValue {
 const FoodPlanContext = createContext<FoodPlanContextValue | null>(null);
 
 /**
- * In-memory temporary planning selection provider scoped to /discover routes.
- * Deliberately uses plain React state with no database, cookie, or localStorage persistence.
+ * Temporary planning selection provider scoped to /discover routes.
+ * Persists strictly to tab-scoped sessionStorage (mess-mode:food-plan:v1)
+ * via useSyncExternalStore so initial empty state never overwrites saved data.
  */
 export function FoodPlanProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<FoodPlanState>(EMPTY_FOOD_PLAN);
+  const [store] = useState(() => createFoodPlanStore(getBrowserSessionStorage));
+
+  const snapshot = useSyncExternalStore(
+    store.subscribe,
+    store.getSnapshot,
+    store.getServerSnapshot,
+  );
+
+  const { state, isHydrated } = snapshot;
 
   const addItem = useCallback(
     (
@@ -65,22 +86,28 @@ export function FoodPlanProvider({ children }: { children: React.ReactNode }) {
         | "isAvailable"
       >,
     ) => {
-      setState((prev) => addItemToPlan(prev, restaurant, item));
+      store.addItem(restaurant, item);
     },
-    [],
+    [store],
   );
 
-  const decrementItem = useCallback((restaurantId: string, itemId: string) => {
-    setState((prev) => decrementItemInPlan(prev, restaurantId, itemId));
-  }, []);
+  const decrementItem = useCallback(
+    (restaurantId: string, itemId: string) => {
+      store.decrementItem(restaurantId, itemId);
+    },
+    [store],
+  );
 
-  const removeItem = useCallback((restaurantId: string, itemId: string) => {
-    setState((prev) => removeItemFromPlan(prev, restaurantId, itemId));
-  }, []);
+  const removeItem = useCallback(
+    (restaurantId: string, itemId: string) => {
+      store.removeItem(restaurantId, itemId);
+    },
+    [store],
+  );
 
   const clearPlan = useCallback(() => {
-    setState(EMPTY_FOOD_PLAN);
-  }, []);
+    store.clearPlan();
+  }, [store]);
 
   const getItemQuantity = useCallback(
     (restaurantId: string, itemId: string) =>
@@ -94,13 +121,23 @@ export function FoodPlanProvider({ children }: { children: React.ReactNode }) {
     () => ({
       state,
       summary,
+      isHydrated,
       addItem,
       decrementItem,
       removeItem,
       clearPlan,
       getItemQuantity,
     }),
-    [state, summary, addItem, decrementItem, removeItem, clearPlan, getItemQuantity],
+    [
+      state,
+      summary,
+      isHydrated,
+      addItem,
+      decrementItem,
+      removeItem,
+      clearPlan,
+      getItemQuantity,
+    ],
   );
 
   return (
